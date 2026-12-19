@@ -257,6 +257,7 @@ nav button{font-size:10px}
 #m>.seg{margin:8px 0}
 
 .sec{margin:20px 4px 6px;font-size:1.1rem}
+.it.fx.pend>.fxi{opacity:.75;border-left-style:dashed}.it.fx>button[data-a=foracheck]{font-weight:700}
 
 </style><script src="config.js"></script><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png"></head><body><header id="apps" data-appsel><div id="pfs" role="group" aria-label="Perfil"></div><button type="button" id="bkb" aria-label="Backup de tudo" title="Backup de tudo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button></header><main id="m"></main><nav id="n"></nav><dialog id="d_cot" data-eng="cotidiano"></dialog><dialog id="d_nave" data-eng="nave-mae"></dialog><dialog id="d_conf" data-eng="configurador"></dialog><dialog id="bk"></dialog>
 <script>
@@ -1604,13 +1605,19 @@ function itensRestantes(m) {
   }
   return rest;
 }
-const forIt = (e, x) =>
-  `<div class="it fx"><div class="fxi"><b>${esc(x[0])}</b><span class="tag">fora do plano</span><small>${f(x[1])} g · ${f(val(x[0], x[1], "Kcal"))} kcal · ${f(val(x[0], x[1], "Proteina"), 1)} g prot${e.v.refeicao ? " · " + esc(e.v.refeicao) : ""}</small></div><button data-a="desfaz" data-id="${esc(e.id)}" aria-label="Remover ${esc(x[0])}">×</button></div>`;
+const forIt = (e, x) => {
+  const on = e.tipo == "refeicao",
+    nm = esc(x[0]);
+  return `<div class="it fx ${on ? "" : "pend"}"><div class="fxi"><b>${nm}</b><span class="tag">fora do plano${on ? "" : " · a comer"}</span><small>${f(x[1])} g · ${f(val(x[0], x[1], "Kcal"))} kcal · ${f(val(x[0], x[1], "Proteina"), 1)} g prot${e.v.refeicao ? " · " + esc(e.v.refeicao) : ""}</small></div><button data-a="foracheck" data-id="${esc(e.id)}" role="checkbox" aria-checked="${on}" aria-label="${on ? "Desmarcar como comido: " : "Marcar como comido: "}${nm}">${on ? "✓" : ""}</button><button data-a="desfaz" data-id="${esc(e.id)}" aria-label="Remover ${nm}">×</button></div>`;
+};
 function V_hoje() {
   const { X, c, G, s } = progresso(),
     d = dia(),
     tem = c.itens.length > 0,
-    fora = c.L.filter((e) => e.v.planejado === false && !e.v.trocaDe);
+    fora = [
+      ...c.L.filter((e) => e.v.planejado === false && !e.v.trocaDe),
+      ...A().filter((e) => e.tipo == "foraplano" && e.perfil == perfil && e.d == d),
+    ];
   const ult = ST.ult?.t?.slice(0, 10) || ST.ini,
     dd = diasEntre(ult, d),
     seq = sequencia(X, ST.eventos, perfil, d);
@@ -2443,12 +2450,25 @@ LST("click", (e) => {
     const g = lerValor($("#fg").value),
       m = $("#fr").value;
     if (!(g > 0)) return;
-    const a0 = progresso().s;
-    add("refeicao", perfil, { refeicao: m, itens: [[d.n, g]], planejado: false, parcial: true });
+    add("foraplano", perfil, { refeicao: m, itens: [[d.n, g]] });
     fecha();
     save();
-    checaMarcos(a0, m);
-    festa("Anotado");
+    festa("Adicionado. Marque quando comer");
+  } else if (a == "foracheck") {
+    const e = ST.eventos.find((x) => x.id == d.id);
+    if (!e) return;
+    const on = e.tipo == "refeicao",
+      a0 = progresso().s;
+    anula(e.id);
+    add(
+      on ? "foraplano" : "refeicao",
+      perfil,
+      on
+        ? { refeicao: e.v.refeicao, itens: e.v.itens }
+        : { refeicao: e.v.refeicao, itens: e.v.itens, planejado: false, parcial: true },
+    );
+    save();
+    if (!on) checaMarcos(a0, e.v.refeicao);
   } else if (a == "descobrir") abreDescobrir();
   else if (a == "descpick") abreDescobrir(d.n);
   else if (a == "descgo") {
@@ -3111,7 +3131,7 @@ function dietaDe(i) {
     }
   const srcL = Object.entries(src)
     .sort((a, b) => b[1] - a[1])
-    .map(([l, v]) => ({ l, v }));
+    .map(([l, v]) => ({ l, v: v / dd.length }));
   const lg = X.log.filter((x) => x.p),
     pc = pace(X),
     pl = lg.length ? [[X.log[0]?.w ?? 0, X.prof.inicial], ...lg.map((x) => [x.w, x.p])] : [],
@@ -3153,7 +3173,7 @@ ${card(
       .join(""),
 )}
 ${card(
-  "De onde vêm os nutrientes",
+  "De onde vêm os nutrientes (média por dia)",
   `<label>Nutriente<select data-c="nsrc">${X.metas.map((m) => `<option value="${esc(m[0])}" ${m[0] == NUTSRC ? "selected" : ""}>${esc(m[1])}</option>`).join("")}</select></label>${barras(
     "Origem de " + meta[1],
     srcL.map((x) => ({ l: x.l, v: x.v })),
