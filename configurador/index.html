@@ -1,0 +1,4 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#53576E"><title>Configurador</title>
+<body style="font:20px system-ui;background:#53576E;color:#fff;padding:2em"><p>Abrindo o Configurador…</p><p><a style="color:#EDE080" href="../#configurador">Continuar</a></p>
+<script>(()=>{let ok=0;const go=()=>{if(!ok){ok=1;location.replace((location.protocol=='file:'?'../index.html':'../')+'#configurador')}};setTimeout(go,1500);
+try{navigator.serviceWorker.getRegistrations().then(r=>Promise.all(r.filter(x=>/\/configurador\/$/.test(x.scope)).map(x=>x.unregister()))).then(()=>caches.keys()).then(k=>Promise.all(k.filter(x=>x.startsWith('configurador-')).map(x=>caches.delete(x)))).catch(()=>{}).then(go)}catch(e){go()}})()</script>
