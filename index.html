@@ -259,6 +259,11 @@ nav button{font-size:10px}
 .sec{margin:20px 4px 6px;font-size:1.1rem}
 .it.fx.pend>.fxi{opacity:.75;border-left-style:dashed}.it.fx>button[data-a=foracheck]{font-weight:700}
 
+/* cardápio: nutrientes em falta */
+button.r.gp{display:block;border-radius:0;padding:10px 2px 8px;text-align:left}
+.gp .gl{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.gp .bar{display:block;margin:6px 0 4px}.gp .bar i{display:block}.gp small{display:block}
+.sr .l1>span{white-space:nowrap;text-align:right}.sr .l1 small{display:inline;font-size:12px}
+
 </style><script src="config.js"></script><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png"></head><body><header id="apps" data-appsel><div id="pfs" role="group" aria-label="Perfil"></div><button type="button" id="bkb" aria-label="Backup de tudo" title="Backup de tudo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button></header><main id="m"></main><nav id="n"></nav><dialog id="d_cot" data-eng="cotidiano"></dialog><dialog id="d_nave" data-eng="nave-mae"></dialog><dialog id="d_conf" data-eng="configurador"></dialog><dialog id="bk"></dialog>
 <script>
 const SEED={"nk":["Kcal","Proteina","Fibra","Histidina","Isoleucina","Leucina","Lisina","MetCis","PheTyr","Treonina","Triptofano","Valina","ALA","LA","VitA","B1","B2","B3","B5","B6","B7","B9","B12","VitC","VitD","VitE","VitK","Calcio","Fosforo","Magnesio","Potassio","Sodio","Cloreto","Ferro","Zinco","Cobre","Manganes","Iodo","Selenio","Molibdenio","Cromo","Fluor"],"foods":[["Aveia em flocos, seca","Cereal","Peso seco, antes do preparo",[379,13.2,10.1,null,null,null,null,null,null,null,null,null,0.1,2.2,0,0.46,0.15,1.13,null,0.1,null,32,0,0,0,0.42,2,52,410,138,362,6,null,4.25,3.64,0.39,null,null,28.9,null,null,null]],["Leite fluido semidesnatado","Laticínio","Peso como consumido",[52,3.33,0,null,0.173,0.335,0.293,null,0.328,0.162,0.042,null,0.008,0.074,58,0.059,0.137,0.112,0.39,0.061,null,5,0.55,0.1,1.1,0.03,0.2,125,103,12,156,39,null,0,0.43,0.001,null,null,1.9,null,null,null]],["Chia, sementes secas","Semente","Peso seco",[486,16.5,34.4,0.53,0.8,1.37,0.97,1,1.58,0.71,0.44,0.95,17.8,5.83,null,0.62,0.17,8.83,null,null,null,49,null,1.6,0,0.5,null,631,860,335,407,16,null,7.72,4.58,0.92,2.72,null,55.2,null,null,null]],["Ovo inteiro, cru, sem casca","Ovo","Peso cru, parte comestível",[148,12.4,0,0.28,0.62,1.05,0.83,null,1.17,0.59,0.17,0.73,null,1.46,180,0.077,0.42,null,null,0.063,null,71,1.02,0,2.46,null,null,48,184,11.4,132,129,null,1.67,1.24,null,null,49.1,31.1,null,null,null]],["Arroz branco enriquecido, cozido","Cereal","Peso cozido e escorrido",[130,2.69,0.4,0.063,0.12,0.22,0.097,0.118,0.23,0.096,0.031,0.16,0.013,0.062,0,0.16,0.013,1.48,0.39,0.093,null,97,0,0,0,0.04,0,10,43,12,35,1,null,1.2,0.49,0.069,0.47,null,7.5,null,null,0.0411]],["Feijão preto, cozido sem sal","Leguminosa","Peso cozido e escorrido",[132,8.86,8.7,0.25,0.39,0.71,0.61,0.226,0.73,0.37,0.1,0.46,0.1,0.13,0,0.24,0.059,0.51,0.24,0.069,null,149,0,0,0,0.87,3.3,27,140,70,355,1,null,2.1,1.12,0.21,0.44,null,1.2,null,null,null]],["Peito de frango assado","Carne","Peso pronto, assado, parte comestível",[165,31,0,0.96,1.64,2.33,2.63,1.26,2.28,1.31,0.36,1.54,0.03,0.59,6,0.07,0.11,13.7,0.96,0.6,null,4,0.34,0,0.1,0.27,0.3,15,228,29,256,74,null,1.04,1,0.049,0.017,null,27.6,null,null,null]],["Espinafre cru","Vegetal","Peso cru, folhas comestíveis",[23,2.86,2.2,null,null,null,null,null,null,null,null,null,null,null,469,0.078,0.19,0.72,0.065,0.2,null,194,0,28.1,0,2.03,483,99,49,79,558,79,null,2.71,0.53,0.13,0.9,null,1,null,null,null]],["Cenoura crua","Vegetal","Peso cru, parte comestível",[44,0.87,2.9,0.04,0.077,0.1,0.1,0.103,0.104,0.19,0.012,0.069,0.002,0.1,762,0.054,0.11,1.07,null,0.13,null,40,0,4.2,0,0.66,11.3,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]],["Óleo de girassol","Óleo","Peso do óleo",[900,0,0,null,null,null,null,null,null,null,null,null,0.16,20.6,0,0,0,0,0,0,null,0,0,0,0,68.5,6.9,0,0,0,0,0,null,0,0,0,0,null,0,null,null,null]],["Iogurte natural integral","Laticínio","Peso como consumido",[78,3.82,0,null,null,null,null,null,null,null,null,null,0.027,0.082,48,0.055,0.24,0.14,null,0.045,null,7,0.37,0.5,1.2,0.06,0.2,127,101,11,164,42,null,0,0.43,0.003,null,null,2.2,null,null,null]],["Laranja crua","Fruta","Peso sem casca, parte comestível",[50,0.92,2.2,null,null,null,null,null,null,null,null,null,null,null,11,0.078,0.046,0.35,null,0.07,null,28,0,56.2,0,0.18,0,42,18,10,174,4,null,0.22,0.09,0.054,null,null,0.2,null,null,null]],["Nozes","Oleaginosa","Peso sem casca",[668,9.8,3.5,null,null,null,null,null,null,null,null,null,6.55,29,1,0.15,0.1,0.82,null,0.44,null,66,0,0.9,0,2.35,11.1,60,246,96,286,383,null,1.54,1.86,0.81,null,null,3.4,null,null,null]],["Sardinha em conserva no óleo, drenada, com espinhas","Peixe","Peso drenado, incluindo espinhas",[208,24.6,0,0.72,1.13,2,2.26,0.99,1.79,1.08,0.28,1.27,0.5,3.54,32,0.08,0.23,5.25,null,0.17,null,10,8.94,0,4.8,2.04,2.6,382,490,39,397,307,null,2.92,1.31,0.19,null,null,52.7,null,null,null]],["Batata crua","Tubérculo","Peso cru, parte comestível",[77,2.05,2.1,0.035,0.066,0.098,0.11,0.056,0.129,0.067,0.021,0.1,0.01,0.032,null,null,null,null,null,null,null,null,null,null,null,null,null,12,57,23,425,6,null,0.81,0.3,0.11,0.15,null,0.4,null,null,null]],["Semente de girassol temperada (registro de referência)","Semente","Peso seco; registro temperado",[567,18.4,10.6,null,null,null,null,null,null,null,null,null,0.066,31.3,0,0.1,0.23,6.72,null,0.77,null,226,0,1.3,0,24.9,2.6,68,1103,123,812,612,null,3.63,5.05,1.75,null,null,75.7,null,null,null]],["Pão francês","Cereal","Peso como consumido (1 pãozinho ≈ 50 g)",[300,8,2.3,0.184,0.296,0.552,0.2,0.312,0.616,0.224,0.096,0.352,0.08,1,null,null,null,null,null,null,null,null,null,null,null,null,null,16,91,25,100,648,null,1,0.8,0.13,null,null,null,null,null,null]],["Pão de forma integral","Cereal","Peso como consumido (1 fatia ≈ 25 g)",[252,12.45,6,0.286,0.461,0.859,0.311,0.486,0.959,0.349,0.149,0.548,0.15,1.5,null,null,null,null,null,null,null,null,null,null,null,null,null,161,212,82,254,450,null,2.47,1.77,null,null,null,null,null,null,null]],["Arroz integral cozido","Cereal","Peso cozido e escorrido",[123,2.74,1.6,0.063,0.123,0.225,0.099,0.121,0.236,0.099,0.033,0.162,0.02,0.35,0,0.1,0.01,1.5,0.3,0.15,null,4,0,0,0,null,null,3,103,39,86,4,null,0.56,0.71,0.1,0.9,null,9.8,null,null,null]],["Macarrão cozido","Cereal","Peso cozido e escorrido, sem molho",[158,5.8,1.8,0.133,0.215,0.4,0.145,0.226,0.447,0.162,0.07,0.255,0.02,0.3,0,null,null,null,null,null,null,null,0,0,0,null,null,7,58,18,44,1,null,1.28,0.5,0.05,0.3,null,26.4,null,null,null]],["Batata-doce cozida","Tubérculo","Peso cozido em água, sem casca",[76,1.37,2.5,0.03,0.055,0.096,0.075,0.041,0.103,0.058,0.016,0.071,0.01,0.02,787,0.06,0.15,0.54,0.8,0.2,null,6,0,12.8,0,0.96,2.3,27,32,18,230,27,null,0.72,0.32,null,0.26,null,0.2,null,null,null]],["Mandioca cozida","Tubérculo","Peso cozido, sem casca",[125,0.6,1.6,0.013,0.024,0.042,0.033,0.018,0.045,0.025,0.007,0.031,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]],["Margarina com sal (80% lipídios)","Óleo","Peso como consumido",[717,0.2,0,0,0,0,0,0,0,0,0,0,2,22,819,null,null,null,null,null,null,null,0,0,null,null,null,3,null,null,null,751,null,null,null,null,null,null,null,null,null,null]],["Óleo de soja","Óleo","Peso do óleo",[884,0,0,0,0,0,0,0,0,0,0,0,6.8,51,0,0,0,0,null,0,null,0,0,0,0,8.18,183.9,0,0,0,0,0,null,0,0,0,0,null,0,null,null,null]],["Azeite de oliva","Óleo","Peso do óleo",[884,0,0,0,0,0,0,0,0,0,0,0,0.76,9.76,0,null,null,null,null,null,null,null,0,0,0,14.35,60.2,1,0,null,1,2,null,0.56,null,null,null,null,null,null,null,null]],["Linhaça (semente)","Semente","Peso seco",[534,18.29,27.3,0.402,0.805,1.244,0.86,0.677,1.408,0.768,0.293,0.933,22.8,5.9,0,1.64,0.16,3.08,0.99,0.47,null,87,0,0.6,0,0.31,4.3,255,642,392,813,30,null,5.73,4.34,1.22,2.48,null,25.4,null,null,null]],["Castanha-do-Brasil","Oleaginosa","Peso sem casca",[659,14.3,7.5,0.386,0.515,1.158,0.486,1.401,1.044,0.357,0.143,0.758,0.05,20.5,0,0.62,0.04,0.3,0.18,0.1,null,22,0,0.7,0,5.73,null,160,725,376,659,3,null,2.43,4.06,1.74,1.22,null,1917,null,null,null]],["Feijão carioca cozido","Leguminosa","Peso cozido e escorrido, sem sal",[143,9.01,9,0.252,0.396,0.721,0.631,0.234,0.739,0.378,0.099,0.478,0.16,0.18,0,0.19,0.06,0.32,null,0.23,null,172,0,null,0,0.94,3.5,46,147,50,436,1,null,2.09,1.04,0.21,0.45,null,2.1,null,null,null]],["Lentilha cozida","Leguminosa","Peso cozido e escorrido, sem sal",[116,9.02,7.9,0.253,0.397,0.722,0.631,0.235,0.74,0.379,0.099,0.478,0.1,0.18,0,0.17,0.07,1.06,0.64,0.18,null,181,0,1.5,0,0.11,1.7,19,180,36,369,2,null,3.33,1.27,0.25,0.49,null,2.8,null,null,null]],["Patinho bovino grelhado","Carne","Peso pronto, grelhado, sem gordura aparente",[170,30,0,1.05,1.44,2.46,2.61,1.2,2.25,1.32,0.33,1.53,0.03,0.2,0,0.07,0.22,6.5,null,0.55,null,8,2.5,0,null,null,null,5,230,28,380,60,null,2.4,5.3,null,null,null,30,null,null,null]],["Tilápia cozida","Peixe","Peso pronto, cozido/grelhado, sem pele",[128,26.15,0,0.732,1.281,2.144,2.406,0.968,1.909,1.177,0.288,1.412,0.03,0.25,null,null,null,null,null,null,null,null,1.9,null,3.1,null,null,14,204,34,380,56,null,0.69,null,null,null,null,54.4,null,null,null]],["Atum em conserva em água, drenado","Peixe","Peso drenado",[116,25.5,0,0.714,1.25,2.091,2.346,0.944,1.862,1.147,0.281,1.377,0.01,0.01,null,null,null,null,null,null,null,null,2.2,null,1.7,null,null,11,163,null,237,247,null,1,0.8,null,null,null,80.4,null,null,null]],["Ovo cozido","Ovo","Peso sem casca, cozido",[155,12.58,0,0.289,0.629,1.069,0.843,0.667,1.183,0.604,0.176,0.742,0.03,1.2,149,0.07,0.51,0.06,1.4,0.12,null,44,1.11,0,2.2,1.03,0.3,50,172,10,126,124,null,1.19,1.05,0.01,0.03,null,30.8,null,null,null]],["Queijo minas frescal","Laticínio","Peso como consumido",[264,17.4,0,0.487,1.009,1.688,1.375,0.592,1.688,0.783,0.244,1.131,0.1,0.4,null,null,null,null,null,null,null,null,null,null,null,null,null,579,296,null,null,null,null,null,null,null,null,null,null,null,null,null]],["Iogurte natural desnatado","Laticínio","Peso como consumido",[56,5.73,0,0.16,0.332,0.556,0.453,0.195,0.556,0.258,0.08,0.372,0.002,0.005,2,null,null,null,null,null,null,null,0.5,null,0,null,null,199,155,18,255,77,null,null,null,null,null,null,null,null,null,null]],["Leite desnatado","Laticínio","Peso como consumido (1 mL ≈ 1 g)",[34,3.37,0,0.094,0.195,0.327,0.266,0.115,0.327,0.152,0.047,0.219,0.002,0.003,61,0.05,0.14,0.09,0.38,0.04,null,5,0.5,null,1.2,null,null,122,101,11,166,42,null,null,0.42,null,null,null,1.9,null,null,null]],["Banana crua","Fruta","Peso sem casca",[89,1.09,2.6,0.024,0.044,0.076,0.06,0.033,0.082,0.046,0.013,0.057,0.027,0.046,3,0.03,0.07,0.67,0.33,0.37,null,20,0,8.7,0,0.1,0.5,5,22,27,358,1,null,0.26,0.15,0.08,0.27,null,1,null,null,null]],["Maçã crua, com casca","Fruta","Peso inteiro sem sementes",[52,0.26,2.4,0.006,0.01,0.018,0.014,0.008,0.02,0.011,0.003,0.014,0.009,0.043,3,0.02,0.03,0.09,0.06,0.04,null,3,0,4.6,0,0.18,2.2,6,11,5,107,1,null,0.12,0.04,0.03,0.04,null,0,null,null,null]],["Mamão papaia cru","Fruta","Peso sem casca e sem sementes",[43,0.47,1.7,0.01,0.019,0.033,0.026,0.014,0.035,0.02,0.006,0.024,0.01,0.03,47,0.02,0.03,0.36,0.19,0.04,null,37,0,60.9,0,0.3,2.6,20,10,21,182,8,null,0.25,0.08,0.05,0.04,null,0.6,null,null,null]],["Abacaxi cru","Fruta","Peso sem casca",[50,0.54,1.4,0.012,0.022,0.038,0.03,0.016,0.041,0.023,0.006,0.028,0.02,0.04,3,0.08,0.03,0.5,0.21,0.11,null,18,0,47.8,0,0.02,0.7,13,8,12,109,1,null,0.29,0.12,0.11,0.93,null,0.1,null,null,null]],["Manga crua","Fruta","Peso sem casca e sem caroço",[60,0.82,1.6,0.018,0.033,0.057,0.045,0.025,0.061,0.034,0.01,0.043,0.05,0.02,54,0.03,0.04,0.67,0.2,0.12,null,43,0,36.4,0,0.9,4.2,11,14,10,168,1,null,0.16,0.09,0.11,0.06,null,0.6,null,null,null]],["Melancia crua","Fruta","Peso sem casca",[30,0.61,0.4,0.013,0.024,0.043,0.034,0.018,0.046,0.026,0.007,0.032,0.01,0.02,28,0.03,0.02,0.18,0.22,0.05,null,3,0,8.1,0,0.05,0.1,7,11,10,112,1,null,0.24,0.1,0.04,0.04,null,0.4,null,null,null]],["Goiaba crua","Fruta","Peso inteiro, com sementes",[68,2.55,5.4,0.056,0.102,0.178,0.14,0.076,0.191,0.107,0.031,0.133,0.1,0.3,31,0.07,0.04,1.08,0.45,0.11,null,49,0,228.3,0,0.73,2.6,18,40,22,417,2,null,0.26,0.23,0.23,0.15,null,0.6,null,null,null]],["Abacate cru","Fruta","Peso sem casca e sem caroço",[160,2,6.7,0.044,0.08,0.14,0.11,0.06,0.15,0.084,0.024,0.104,0.11,1.67,7,0.07,0.13,1.74,1.39,0.26,null,81,0,10,0,2.07,21,12,52,29,485,7,null,0.55,0.64,0.19,0.14,null,0.4,null,null,null]],["Morango cru","Fruta","Peso sem cabinho",[32,0.67,2,0.015,0.027,0.047,0.037,0.02,0.05,0.028,0.008,0.035,0.065,0.09,1,0.02,0.02,0.39,0.13,0.05,null,24,0,58.8,0,0.29,2.2,16,24,13,153,1,null,0.41,0.14,0.05,0.39,null,0.4,null,null,null]],["Alface crua","Vegetal","Peso cru, folhas",[15,1.36,1.3,0.03,0.054,0.095,0.075,0.041,0.102,0.057,0.016,0.071,0.07,0.03,370,0.07,0.08,0.38,0.13,0.09,null,38,0,18,0,0.29,126,36,29,13,194,28,null,0.86,0.18,0.03,0.25,null,0.6,null,null,null]],["Tomate cru","Vegetal","Peso cru",[18,0.88,1.2,0.019,0.035,0.062,0.048,0.026,0.066,0.037,0.011,0.046,0.003,0.08,42,0.04,0.02,0.59,0.09,0.08,null,15,0,13.7,0,0.54,7.9,10,24,11,237,5,null,0.27,0.17,0.06,0.11,null,0,null,null,null]],["Couve crua","Vegetal","Peso cru, folhas sem talo",[49,4.28,3.6,0.094,0.171,0.3,0.235,0.128,0.321,0.18,0.051,0.223,0.18,0.14,241,0.11,0.13,1,0.09,0.27,null,141,0,120,0,1.54,704.8,150,92,47,491,38,null,1.47,0.56,0.2,0.66,null,0.9,null,null,null]],["Brócolis cozido","Vegetal","Peso cozido e escorrido",[35,2.38,3.3,0.052,0.095,0.167,0.131,0.071,0.178,0.1,0.029,0.124,0.1,0.06,77,0.06,0.12,0.55,0.62,0.2,null,108,0,64.9,0,1.45,141.1,40,67,21,293,41,null,0.67,0.45,0.05,0.2,null,1.6,null,null,null]],["Repolho cru","Vegetal","Peso cru",[25,1.28,2.5,0.028,0.051,0.09,0.07,0.038,0.096,0.054,0.015,0.067,0.03,0.04,5,0.06,0.04,0.23,0.21,0.12,null,43,0,36.6,0,0.15,76,40,26,12,170,18,null,0.47,0.18,0.02,0.16,null,0.3,null,null,null]],["Rúcula crua","Vegetal","Peso cru, folhas",[25,2.58,1.6,0.057,0.103,0.181,0.142,0.077,0.194,0.108,0.031,0.134,0.17,0.1,119,0.04,0.09,0.31,0.44,0.07,null,97,0,15,0,0.43,108.6,160,52,47,369,27,null,1.46,0.47,0.08,0.32,null,0.3,null,null,null]],["Pepino cru","Vegetal","Peso cru, com casca",[15,0.65,0.5,0.014,0.026,0.045,0.036,0.02,0.049,0.027,0.008,0.034,0.002,0.02,5,0.03,0.03,0.1,0.26,0.04,null,7,0,2.8,0,0.03,16.4,16,24,13,147,2,null,0.28,0.2,0.04,0.08,null,0.3,null,null,null]],["Abobrinha crua","Vegetal","Peso cru, com casca",[17,1.21,1,0.027,0.048,0.085,0.067,0.036,0.091,0.051,0.015,0.063,0.06,0.06,10,0.05,0.09,0.45,0.2,0.16,null,24,0,17.9,0,0.12,4.3,16,38,18,261,8,null,0.37,0.32,0.05,0.18,null,0.2,null,null,null]],["Abóbora crua","Vegetal","Peso cru, sem casca",[26,1,0.5,0.022,0.04,0.07,0.055,0.03,0.075,0.042,0.012,0.052,0.02,0.03,426,0.05,0.11,0.6,0.3,0.06,null,16,0,9,0,1.06,1.1,21,44,12,340,1,null,0.8,0.32,0.13,0.13,null,0.3,null,null,null]],["Beterraba cozida","Vegetal","Peso cozido, sem casca",[44,1.68,2,0.037,0.067,0.118,0.092,0.05,0.126,0.071,0.02,0.087,0.01,0.02,2,0.03,0.04,0.33,0.15,0.07,null,80,0,3.6,0,0.04,0.2,16,38,23,305,77,null,0.79,0.35,0.07,0.33,null,0.7,null,null,null]],["Vagem cozida","Vegetal","Peso cozido e escorrido",[35,1.89,3.2,0.042,0.076,0.132,0.104,0.057,0.142,0.079,0.023,0.098,0.06,0.03,35,0.07,0.1,0.61,0.23,0.06,null,33,0,9.7,0,0.41,33,44,28,25,146,1,null,0.65,0.24,0.07,0.21,null,0.6,null,null,null]],["Farinha de mandioca, torrada","Tubérculo","Peso seco, torrada",[365,1.2,6.5,0.028,0.048,0.084,0.062,0.034,0.086,0.048,0.014,0.06,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,76,51,37,340,10,null,1.1,0.7,null,null,null,null,null,null,null]],["Tapioca, goma hidratada (massa pronta)","Tubérculo","Peso da massa hidratada, sem recheio (valores aproximados)",[240,0.2,0.1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]],["Cuscuz de milho, cozido","Cereal","Peso cozido, sem sal e sem recheio",[113,2.2,2.1,0.062,0.081,0.264,0.062,0.088,0.198,0.081,0.015,0.106,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]],["Milho verde, cozido","Cereal","Peso cozido e escorrido, sem casca",[96,3.41,2.4,0.095,0.126,0.409,0.095,0.136,0.307,0.126,0.024,0.164,null,null,9,0.2,0.06,1.7,0.76,0.06,null,46,null,5.5,null,0.07,null,2,89,26,270,1,null,0.52,0.46,0.05,0.16,null,0.6,null,null,null]],["Pão de queijo, assado","Cereal","Peso como consumido (1 unidade média ≈ 30 g)",[363,5.1,0.6,0.148,0.255,0.484,0.408,0.168,0.51,0.204,0.066,0.332,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,68,null,null,null,null,null,null,null,null,null,null,null,null,null,null]],["Inhame cozido","Tubérculo","Peso cozido, sem casca",[116,1.5,3.9,0.035,0.06,0.105,0.078,0.042,0.108,0.06,0.018,0.075,null,null,null,0.11,0.03,0.55,0.31,0.29,null,6,null,12.1,null,0.35,2.3,14,55,18,670,8,null,0.52,0.24,0.18,0.4,null,0.8,null,null,null]],["Feijão-fradinho cozido","Leguminosa","Peso cozido e escorrido, sem sal",[116,7.73,6.5,0.216,0.34,0.618,0.541,0.201,0.634,0.325,0.085,0.41,null,null,1,0.2,0.1,0.46,0.5,0.1,null,208,null,0.4,null,0.28,3.3,24,156,53,278,4,null,2.51,1.29,0.3,0.48,null,null,null,null,null]],["Grão-de-bico cozido","Leguminosa","Peso cozido e escorrido, sem sal",[164,8.86,7.6,0.248,0.39,0.709,0.62,0.23,0.727,0.372,0.097,0.47,null,null,1,0.12,0.06,0.53,0.29,0.14,null,172,null,1.3,null,0.35,4,49,168,48,291,7,null,2.89,1.53,0.35,1.0,null,3.7,null,null,null]],["Ervilha verde cozida","Leguminosa","Peso cozido e escorrido, sem sal",[84,5.36,5.5,0.15,0.236,0.429,0.375,0.139,0.44,0.225,0.059,0.284,null,null,38,0.26,0.14,2.02,0.1,0.17,null,65,null,14.2,null,0.13,24.8,27,99,33,271,3,null,1.54,1.19,0.18,0.41,null,1.8,null,null,null]],["Soja, grão cozido","Leguminosa","Peso cozido e escorrido, sem sal",[173,16.64,6.0,0.433,0.782,1.298,1.048,0.433,1.464,0.649,0.216,0.815,0.6,4.3,0,0.16,0.29,0.4,0.4,0.23,null,54,null,1.7,null,null,33,102,245,86,515,1,null,5.14,1.15,0.41,0.52,null,17.8,null,null,null]],["Amendoim cru, sem casca","Oleaginosa","Peso sem casca, cru",[567,25.8,8.5,0.697,0.955,1.729,0.903,0.8,2.322,0.851,0.258,1.238,0,15.6,0,0.64,0.13,12.07,1.77,0.35,null,240,null,0,null,8.33,0,92,376,168,705,18,null,4.58,3.27,1.14,1.93,null,7.2,null,null,null]],["Castanha-de-caju crua","Oleaginosa","Peso sem casca, cru",[553,18.22,3.3,0.456,0.674,1.275,0.638,0.729,1.458,0.601,0.2,0.911,0.06,7.7,0,0.42,0.06,1.06,0.86,0.42,null,25,null,0.5,null,0.9,34.1,37,593,292,660,12,null,6.68,5.78,2.2,1.66,null,19.9,null,null,null]],["Açaí, polpa congelada, sem açúcar","Fruta","Peso da polpa, sem xarope",[58,0.8,2.6,0.02,0.028,0.048,0.044,0.02,0.044,0.03,0.01,0.036,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,35,null,null,null,null,null,null,null,null,null,null,null,null,null,null]],["Acerola crua","Fruta","Peso sem caroço, parte comestível",[32,0.4,1.1,null,null,null,null,null,null,null,null,null,null,null,38,0.02,0.06,0.4,0.31,0.01,null,14,null,1677.6,null,null,null,12,11,18,146,7,null,0.2,null,null,null,null,null,null,null,null]],["Caju (fruto) cru","Fruta","Peso sem castanha, parte comestível",[43,1.0,1.7,0.025,0.035,0.06,0.055,0.025,0.055,0.038,0.012,0.045,null,null,null,0.02,null,null,null,null,null,null,null,219.3,null,null,null,1,21,10,124,3,null,0.2,0.2,null,null,null,null,null,null,null]],["Jabuticaba crua","Fruta","Peso inteiro, sem casca e sem caroço",[58,0.6,2.3,0.015,0.021,0.036,0.033,0.015,0.033,0.023,0.007,0.027,null,null,null,null,null,null,null,null,null,null,null,16.2,null,null,null,8,15,18,null,null,null,0.1,null,null,null,null,null,null,null,null]],["Maracujá cru, polpa com sementes","Fruta","Peso da polpa com sementes",[97,2.2,10.4,0.055,0.077,0.132,0.121,0.055,0.121,0.084,0.026,0.099,null,null,64,null,0.13,1.5,null,0.1,null,14,null,30,null,0.02,0.7,12,68,29,348,28,null,1.6,0.1,0.09,null,null,0.6,null,null,null]],["Graviola crua","Fruta","Peso da polpa, sem sementes",[66,1.0,3.3,0.025,0.035,0.06,0.055,0.025,0.055,0.038,0.012,0.045,null,null,null,0.07,0.05,0.9,0.25,0.06,null,14,null,20.6,null,null,null,14,27,21,278,14,null,0.6,0.1,0.09,null,null,0.6,null,null,null]],["Água de coco","Fruta","Peso como consumido (1 mL ≈ 1 g)",[19,0.72,1.1,0.018,0.025,0.043,0.04,0.018,0.04,0.027,0.009,0.032,null,null,null,0.03,0.057,0.08,0.043,0.032,null,3,null,2.4,null,null,null,24,20,25,250,105,null,0.29,0.1,0.04,0.142,null,1,null,null,null]],["Tangerina (mexerica) crua","Fruta","Peso sem casca",[53,0.81,1.8,0.02,0.028,0.049,0.045,0.02,0.045,0.031,0.01,0.036,null,null,34,0.06,0.04,0.38,0.22,0.08,null,16,null,26.7,null,0.2,0,37,20,12,166,2,null,0.15,0.07,0.04,0.04,null,0.1,null,null,null]],["Melão cru","Fruta","Peso sem casca e sem sementes",[34,0.84,0.9,0.021,0.029,0.05,0.046,0.021,0.046,0.032,0.01,0.038,null,null,169,0.04,0.02,0.73,0.1,0.07,null,21,null,36.7,null,0.05,2.5,9,15,12,267,16,null,0.21,0.18,0.04,0.04,null,0.4,null,null,null]],["Jaca crua","Fruta","Peso da polpa, sem caroço",[95,1.72,1.5,0.043,0.06,0.103,0.095,0.043,0.095,0.065,0.021,0.077,null,null,5,0.11,0.05,0.92,0.24,0.33,null,24,null,13.7,null,0.34,2,24,21,29,448,2,null,0.23,0.13,0.08,0.04,null,0.6,null,null,null]],["Chuchu cru","Vegetal","Peso cru, sem casca",[19,0.82,1.7,0.018,0.034,0.056,0.045,0.021,0.053,0.034,0.01,0.043,null,null,null,0.03,0.04,0.47,null,0.08,null,93,null,7.7,null,0.12,4.1,17,18,12,125,2,null,0.34,0.74,null,0.19,null,null,null,null,null]],["Quiabo cru","Vegetal","Peso cru, sem pedúnculo",[33,1.93,3.2,0.042,0.081,0.131,0.106,0.048,0.125,0.081,0.023,0.1,null,null,36,0.2,0.06,1.0,0.245,0.215,null,60,null,23,null,0.27,31.3,82,61,57,299,7,null,0.62,0.58,0.11,0.79,null,0.7,null,null,null]],["Jiló cru","Vegetal","Peso cru",[27,1.4,4.8,0.031,0.059,0.095,0.077,0.035,0.091,0.059,0.017,0.073,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,20,null,null,null,null,null,null,null,null,null,null,null,null,null,null]],["Berinjela crua","Vegetal","Peso cru, com casca",[25,0.98,3.0,0.022,0.041,0.067,0.054,0.025,0.064,0.041,0.012,0.051,null,null,1,0.039,0.037,0.65,0.28,0.084,null,22,null,2.2,null,0.3,3.5,9,24,14,229,2,null,0.23,0.16,0.08,0.25,null,0.3,null,null,null]],["Cebola crua","Vegetal","Peso cru, sem casca",[40,1.1,1.7,0.024,0.046,0.075,0.061,0.028,0.071,0.046,0.013,0.057,null,null,0,0.046,0.027,0.116,0.123,0.12,null,19,null,7.4,null,0.02,0.4,23,29,10,146,4,null,0.21,0.17,0.04,0.129,null,0.5,null,null,null]],["Alho cru","Vegetal","Peso cru, sem casca",[149,6.36,2.1,0.14,0.267,0.432,0.35,0.159,0.413,0.267,0.076,0.331,null,null,0,0.2,0.11,0.7,0.596,1.235,null,3,null,31.2,null,0.08,1.7,181,153,25,401,17,null,1.7,1.16,0.3,1.67,null,14.2,null,null,null]],["Pimentão vermelho cru","Vegetal","Peso cru, sem sementes",[31,0.99,2.1,0.022,0.042,0.067,0.054,0.025,0.064,0.042,0.012,0.051,null,null,157,0.054,0.085,0.979,0.317,0.291,null,46,null,127.7,null,1.58,4.9,7,26,12,211,4,null,0.43,0.25,0.017,0.112,null,0.1,null,null,null]],["Cenoura cozida","Vegetal","Peso cozido e escorrido, sem sal",[35,0.76,3.0,0.017,0.032,0.052,0.042,0.019,0.049,0.032,0.009,0.04,null,null,852,0.066,0.044,0.645,0.232,0.153,null,14,null,3.6,null,0.68,13.7,30,30,10,235,58,null,0.34,0.2,null,null,null,null,null,null,null]],["Agrião cru","Vegetal","Peso cru, folhas e talos tenros",[11,2.3,0.5,0.051,0.097,0.156,0.126,0.057,0.149,0.097,0.028,0.12,null,null,160,0.09,0.12,0.2,0.31,0.129,null,9,null,43,null,1.0,250,120,60,21,330,41,null,0.2,0.11,0.08,0.24,null,0.9,null,null,null]],["Carne moída bovina (acém), cozida","Carne","Peso pronto, refogada sem óleo",[217,26.1,0,0.913,1.253,2.14,2.271,1.044,2.088,1.175,0.313,1.383,null,null,null,null,null,5.5,null,0.3,null,null,2.7,null,null,null,null,11,190,21,290,70,null,2.7,6.2,null,null,null,24,null,null,null]],["Alcatra bovina grelhada","Carne","Peso pronto, grelhado, sem gordura aparente",[241,31.9,0,1.117,1.531,2.616,2.775,1.276,2.552,1.435,0.383,1.691,null,null,null,null,null,null,null,null,null,null,2.5,null,null,null,null,null,220,null,330,null,null,3.0,6.5,null,null,null,null,null,null,null]],["Fígado bovino, cozido","Carne","Peso pronto, cozido/grelhado",[175,26.5,0,0.716,1.325,2.385,2.12,1.06,2.518,1.272,0.371,1.643,null,null,6582,0.19,3.4,17.5,7.2,1.08,null,253,83.1,1.9,1.2,0.38,null,6,497,18,352,77,null,6.54,5.2,14.6,null,null,39.7,null,null,null]],["Lombo suíno assado","Carne","Peso pronto, assado, sem gordura aparente",[210,35.7,0,1.321,1.714,2.856,3.142,1.428,2.785,1.642,0.428,1.785,null,null,null,0.75,null,null,null,null,null,null,0.7,null,null,null,null,null,240,null,400,60,null,1.0,2.5,null,null,null,40,null,null,null]],["Coxa de frango assada, sem pele","Carne","Peso pronto, assado, sem pele e sem osso",[155,24.2,0,0.823,1.21,1.936,2.13,0.92,1.888,1.089,0.29,1.258,null,null,null,0.07,0.22,5.7,null,0.3,null,null,0.4,null,null,null,null,11,190,22,240,90,null,1.2,3.0,null,null,null,22,null,null,null]],["Salmão grelhado","Peixe","Peso pronto, grelhado/assado, sem pele",[206,22.1,0,0.619,1.017,1.768,2.033,0.84,1.547,1.017,0.265,1.149,0.2,null,12,0.3,0.2,8.6,1.7,0.8,null,29,3.2,null,11,3.5,0.5,15,289,30,384,61,null,0.34,0.64,null,null,null,41,null,null,null]],["Camarão cozido","Peixe","Peso pronto, cozido, sem casca",[99,24.0,0,0.672,1.104,1.92,2.208,0.912,1.68,1.104,0.288,1.248,null,null,null,null,null,null,null,null,null,null,1.1,null,null,null,null,70,237,35,259,111,null,0.5,1.6,0.3,null,null,38,null,null,null]],["Bacalhau fresco cozido","Peixe","Peso pronto, cozido (peixe fresco, não salgado)",[105,22.8,0,0.638,1.049,1.824,2.098,0.866,1.596,1.049,0.274,1.186,null,null,null,0.08,0.08,2.5,null,null,null,null,1.05,null,null,null,null,14,138,42,244,78,null,0.5,0.6,null,null,null,37.6,null,null,null]],["Ovo de codorna, cru","Ovo","Peso sem casca",[158,13.05,0,0.313,0.705,1.122,0.913,0.744,1.214,0.613,0.196,0.861,null,null,156,0.13,0.79,0.15,1.76,0.15,null,66,1.58,null,1.4,1.08,null,64,226,13,132,141,null,3.65,1.47,0.06,0.04,null,32,null,null,null]],["Queijo muçarela","Laticínio","Peso como consumido",[300,22.17,0,0.643,1.109,2.106,1.774,0.732,2.217,0.887,0.288,1.441,null,null,174,0.03,0.28,0.1,null,0.04,null,7,2.28,null,null,0.19,2.3,505,354,20,76,627,null,0.44,2.92,0.02,0.01,null,17,null,null,null]],["Ricota","Laticínio","Peso como consumido",[174,11.26,0,0.327,0.563,1.07,0.901,0.372,1.126,0.45,0.146,0.732,null,null,112,0.01,0.2,0.1,null,null,null,12,0.34,null,null,null,null,207,158,11,105,84,null,0.38,1.16,null,null,null,14.5,null,null,null]],["Leite integral","Laticínio","Peso como consumido (1 mL ≈ 1 g)",[61,3.15,0,0.085,0.148,0.299,0.246,0.104,0.321,0.139,0.044,0.202,null,null,46,0.046,0.169,0.09,0.36,0.036,null,5,0.45,0,1.3,0.07,0.3,113,84,10,132,43,null,0.03,0.37,0.01,null,null,3.7,null,null,null]],["Manteiga com sal","Óleo","Peso como consumido",[717,0.85,0,null,null,null,null,null,null,null,null,null,0.3,2.7,684,0.005,0.034,0.042,0.11,0.003,null,3,0.17,0,1.5,2.32,7,24,24,2,24,643,null,0.02,0.09,null,null,null,1,null,null,null]]],"prices":{"Aveia em flocos, seca":{"p":2.99,"o":null,"e":200,"r":1,"v":2.99},"Leite fluido semidesnatado":{"p":null,"o":"Leite Líquido","e":1000,"r":1,"v":6},"Chia, sementes secas":{"p":null,"o":null,"e":null,"r":null,"v":null},"Ovo inteiro, cru, sem casca":{"p":null,"o":"Ovos 20","e":1000,"r":0.88,"v":12},"Arroz branco enriquecido, cozido":{"p":null,"o":"arroz 1kg","e":1000,"r":2.5,"v":5},"Feijão preto, cozido sem sal":{"p":4.71,"o":null,"e":1000,"r":2.3,"v":4.71},"Peito de frango assado":{"p":null,"o":"Peito de frango KG","e":1000,"r":0.72,"v":17},"Espinafre cru":{"p":null,"o":null,"e":null,"r":null,"v":null},"Cenoura crua":{"p":null,"o":"Cenoura 130g","e":130,"r":1,"v":3.2},"Óleo de girassol":{"p":null,"o":null,"e":null,"r":null,"v":null},"Iogurte natural integral":{"p":3.27,"o":null,"e":150,"r":1,"v":3.27},"Laranja crua":{"p":null,"o":"Laranja","e":200,"r":0.65,"v":1.25},"Nozes":{"p":null,"o":null,"e":null,"r":null,"v":null},"Sardinha em conserva no óleo, drenada, com espinhas":{"p":null,"o":"sardinha","e":125,"r":0.7,"v":5.5},"Batata crua":{"p":null,"o":"Batata Bolinha","e":1000,"r":0.85,"v":5},"Semente de girassol temperada (registro de referência)":{"p":null,"o":null,"e":null,"r":null,"v":null},"Pão francês":{"p":null,"o":null,"e":null,"r":null,"v":null},"Pão de forma integral":{"p":null,"o":"pão de forma","e":500,"r":1,"v":6},"Arroz integral cozido":{"p":null,"o":"arroz 1kg","e":1000,"r":2.5,"v":5},"Macarrão cozido":{"p":null,"o":"Macarrão 1kg","e":1000,"r":2.2,"v":6.5},"Batata-doce cozida":{"p":null,"o":"batata doce","e":1000,"r":0.85,"v":6},"Mandioca cozida":{"p":2.88,"o":null,"e":1000,"r":0.75,"v":2.88},"Margarina com sal (80% lipídios)":{"p":null,"o":"margarina","e":1000,"r":1,"v":16},"Óleo de soja":{"p":null,"o":"óleo","e":830,"r":1,"v":5},"Azeite de oliva":{"p":26.43,"o":null,"e":458,"r":1,"v":26.43},"Linhaça (semente)":{"p":9,"o":null,"e":250,"r":1,"v":9},"Castanha-do-Brasil":{"p":null,"o":null,"e":null,"r":null,"v":null},"Feijão carioca cozido":{"p":8,"o":null,"e":1000,"r":2.3,"v":8},"Lentilha cozida":{"p":null,"o":null,"e":null,"r":null,"v":null},"Patinho bovino grelhado":{"p":36.05,"o":null,"e":1000,"r":0.7,"v":36.05},"Tilápia cozida":{"p":38,"o":null,"e":1000,"r":0.78,"v":38},"Atum em conserva em água, drenado":{"p":null,"o":null,"e":null,"r":null,"v":null},"Ovo cozido":{"p":null,"o":"Ovos 20","e":1000,"r":0.88,"v":12},"Queijo minas frescal":{"p":null,"o":null,"e":null,"r":null,"v":null},"Iogurte natural desnatado":{"p":10,"o":null,"e":1000,"r":1,"v":10},"Leite desnatado":{"p":null,"o":"Leite Líquido","e":1000,"r":1,"v":6},"Banana crua":{"p":null,"o":"Banana 100g","e":100,"r":1,"v":1.4},"Maçã crua, com casca":{"p":null,"o":"Maçã saco","e":1000,"r":0.92,"v":7},"Mamão papaia cru":{"p":7,"o":null,"e":1000,"r":0.65,"v":7},"Abacaxi cru":{"p":null,"o":null,"e":null,"r":null,"v":null},"Manga crua":{"p":5.48,"o":null,"e":1000,"r":0.65,"v":5.48},"Melancia crua":{"p":3.5,"o":null,"e":1000,"r":0.5,"v":3.5},"Goiaba crua":{"p":null,"o":null,"e":null,"r":null,"v":null},"Abacate cru":{"p":null,"o":null,"e":null,"r":null,"v":null},"Morango cru":{"p":null,"o":null,"e":null,"r":null,"v":null},"Alface crua":{"p":3.5,"o":null,"e":250,"r":0.9,"v":3.5},"Tomate cru":{"p":7,"o":null,"e":1000,"r":0.95,"v":7},"Couve crua":{"p":3.5,"o":null,"e":300,"r":0.8,"v":3.5},"Brócolis cozido":{"p":null,"o":"brócoles e couve flor","e":1000,"r":0.75,"v":13},"Repolho cru":{"p":5.42,"o":null,"e":1000,"r":0.85,"v":5.42},"Rúcula crua":{"p":null,"o":null,"e":null,"r":null,"v":null},"Pepino cru":{"p":null,"o":null,"e":null,"r":null,"v":null},"Abobrinha crua":{"p":4.89,"o":null,"e":1000,"r":0.95,"v":4.89},"Abóbora crua":{"p":null,"o":"abobora kg","e":1000,"r":0.8,"v":6},"Beterraba cozida":{"p":null,"o":"beterraba kg","e":1000,"r":0.8,"v":6.5},"Vagem cozida":{"p":null,"o":null,"e":null,"r":null,"v":null},"Farinha de mandioca, torrada":{"p":null,"o":null,"e":null,"r":null,"v":null},"Tapioca, goma hidratada (massa pronta)":{"p":null,"o":null,"e":null,"r":null,"v":null},"Cuscuz de milho, cozido":{"p":null,"o":null,"e":null,"r":null,"v":null},"Milho verde, cozido":{"p":null,"o":null,"e":null,"r":null,"v":null},"Pão de queijo, assado":{"p":null,"o":null,"e":null,"r":null,"v":null},"Inhame cozido":{"p":null,"o":null,"e":null,"r":null,"v":null},"Feijão-fradinho cozido":{"p":null,"o":null,"e":null,"r":null,"v":null},"Grão-de-bico cozido":{"p":null,"o":null,"e":null,"r":null,"v":null},"Ervilha verde cozida":{"p":null,"o":null,"e":null,"r":null,"v":null},"Soja, grão cozido":{"p":null,"o":null,"e":null,"r":null,"v":null},"Amendoim cru, sem casca":{"p":null,"o":null,"e":null,"r":null,"v":null},"Castanha-de-caju crua":{"p":null,"o":null,"e":null,"r":null,"v":null},"Açaí, polpa congelada, sem açúcar":{"p":null,"o":null,"e":null,"r":null,"v":null},"Acerola crua":{"p":null,"o":null,"e":null,"r":null,"v":null},"Caju (fruto) cru":{"p":null,"o":null,"e":null,"r":null,"v":null},"Jabuticaba crua":{"p":null,"o":null,"e":null,"r":null,"v":null},"Maracujá cru, polpa com sementes":{"p":null,"o":null,"e":null,"r":null,"v":null},"Graviola crua":{"p":null,"o":null,"e":null,"r":null,"v":null},"Água de coco":{"p":null,"o":null,"e":null,"r":null,"v":null},"Tangerina (mexerica) crua":{"p":null,"o":null,"e":null,"r":null,"v":null},"Melão cru":{"p":null,"o":null,"e":null,"r":null,"v":null},"Jaca crua":{"p":null,"o":null,"e":null,"r":null,"v":null},"Chuchu cru":{"p":null,"o":null,"e":null,"r":null,"v":null},"Quiabo cru":{"p":null,"o":null,"e":null,"r":null,"v":null},"Jiló cru":{"p":null,"o":null,"e":null,"r":null,"v":null},"Berinjela crua":{"p":null,"o":null,"e":null,"r":null,"v":null},"Cebola crua":{"p":null,"o":null,"e":null,"r":null,"v":null},"Alho cru":{"p":null,"o":null,"e":null,"r":null,"v":null},"Pimentão vermelho cru":{"p":null,"o":null,"e":null,"r":null,"v":null},"Cenoura cozida":{"p":null,"o":null,"e":null,"r":null,"v":null},"Agrião cru":{"p":null,"o":null,"e":null,"r":null,"v":null},"Carne moída bovina (acém), cozida":{"p":null,"o":null,"e":null,"r":null,"v":null},"Alcatra bovina grelhada":{"p":null,"o":null,"e":null,"r":null,"v":null},"Fígado bovino, cozido":{"p":null,"o":null,"e":null,"r":null,"v":null},"Lombo suíno assado":{"p":null,"o":null,"e":null,"r":null,"v":null},"Coxa de frango assada, sem pele":{"p":null,"o":null,"e":null,"r":null,"v":null},"Salmão grelhado":{"p":null,"o":null,"e":null,"r":null,"v":null},"Camarão cozido":{"p":null,"o":null,"e":null,"r":null,"v":null},"Bacalhau fresco cozido":{"p":null,"o":null,"e":null,"r":null,"v":null},"Ovo de codorna, cru":{"p":null,"o":null,"e":null,"r":null,"v":null},"Queijo muçarela":{"p":null,"o":null,"e":null,"r":null,"v":null},"Ricota":{"p":null,"o":null,"e":null,"r":null,"v":null},"Leite integral":{"p":null,"o":null,"e":null,"r":null,"v":null},"Manteiga com sal":{"p":null,"o":null,"e":null,"r":null,"v":null}}};
@@ -967,6 +972,82 @@ function faltas(X, itens) {
         })),
     }));
 }
+/* nutrientes em falta no cardápio de 1 dia: o que tem × o ideal (sem Kcal, Sódio e Cloreto). sd = nenhum alimento do cardápio tem esse dado na base (não dá para saber se falta) */
+function lacunas(X, menu) {
+  const w = weight(X),
+    out = [];
+  for (const m of X.metas) {
+    const [k, nome, , un] = m;
+    if (k == "Kcal" || k == "Sodio" || k == "Cloreto") continue;
+    const goal = metaGoal(X, m, w);
+    if (!goal) continue;
+    let t = 0,
+      part = false;
+    for (const [n, g] of menu) {
+      const v = val(n, g, k);
+      if (v == null) part = true;
+      else t += v;
+    }
+    if (t < goal) out.push({ k, nome, un, t, goal, falta: goal - t, pc: t / goal, part, sd: part && t == 0 });
+  }
+  return out.sort((a, b) => a.pc - b.pc);
+}
+/* alimentos (porção padrão) que preenchem as faltas. k = um nutriente ou null (todas as faltas juntas).
+   modo: barato (menor preço da porção) | custo (menor R$ para cobrir a falta) | qtd (maior quantidade) | kcal (mais por caloria) */
+function sugestoes(X, menu, gaps, k, modo) {
+  const sel = k ? gaps.filter((x) => x.k == k) : gaps,
+    no = new Set(menu.map((x) => x[0]));
+  if (!sel.length) return { lista: [], semPreco: 0 };
+  const precoModo = modo == "barato" || modo == "custo";
+  let lista = [],
+    semPreco = 0;
+  for (const [n, grp] of SEED.foods) {
+    const g = porc(n),
+      ct = val(n, g, "Kcal"),
+      c = cost(X, n, g),
+      cs = [];
+    let fr = 0;
+    for (const x of sel) {
+      const v = val(n, g, x.k) || 0;
+      if (!v) continue;
+      cs.push({ k: x.k, nome: x.nome, un: x.un, v, pi: (v / x.goal) * 100, pf: (v / x.falta) * 100 });
+      fr += k ? v / x.falta : Math.min(1, v / x.falta) / sel.length;
+    }
+    if (!cs.length) continue;
+    if (k ? cs[0].v / sel[0].goal < 0.03 : fr < 0.03) continue;
+    if (precoModo && c == null) {
+      semPreco++;
+      continue;
+    }
+    cs.sort((a, b) => b.pf - a.pf);
+    const kk = Math.max(ct || 0, 1),
+      gFill = k ? (g * sel[0].falta) / cs[0].v : null;
+    lista.push({
+      n,
+      grp,
+      g,
+      kcal: ct,
+      c,
+      fr,
+      ben: fr * 100,
+      cs,
+      nj: cs.filter((x) => x.pf >= 10).length,
+      cFill: c != null && fr > 0 ? c / fr : null,
+      kb: (fr * 100 * 100) / kk,
+      gFill: gFill != null && gFill <= g * 4 ? gFill : null,
+      cG: gFill != null && gFill <= g * 4 && c != null ? (c * gFill) / g : null,
+      ja: no.has(n),
+    });
+  }
+  const O = {
+    barato: (a, b) => a.c - b.c || b.fr - a.fr,
+    custo: (a, b) => a.cFill - b.cFill || b.fr - a.fr,
+    qtd: (a, b) => b.fr - a.fr,
+    kcal: (a, b) => b.kb - a.kb,
+  };
+  lista.sort(O[modo] || O.custo);
+  return { lista, semPreco };
+}
 /* ---------- incentivos ---------- */
 function resumoDia(X, evs, perfil, d) {
   const it = itensComidos(evs, perfil, d),
@@ -1303,6 +1384,8 @@ const CORE_API = {
   substitutos,
   combinar,
   faltas,
+  lacunas,
+  sugestoes,
   resumoDia,
   sequencia,
   limiteLazer,
@@ -4253,6 +4336,7 @@ function V_cardapio() {
     o = SN().names[1 - pf];
   return (
     `<h2 class="sec">Cardápio</h2><div class="c"><b>${f(t.kcal)} kcal</b> por dia · ${f(t.prot, 1)} g de proteína · ${R0(t.c)}/dia${t.sem ? " · " + t.sem + " sem preço" : ""}<br><small>meta ${f(G.avg)} kcal</small></div>` +
+    lacunasHTML() +
     MEALS.map((me) => {
       const L = m.map((x, i) => [...x, i]).filter((x) => x[2] == me);
       return `<div class="c"><h2>${me}</h2>${L.map((x) => rowB("edit", x[3], esc(x[0]), f(x[1]) + " g")).join("") || "<small>Nada neste horário.</small>"}<button data-a="add" data-m="${me}" style="margin-top:8px">+ Alimento</button></div>`;
@@ -4268,7 +4352,7 @@ const nz = (s) =>
 function foodForm() {
   const { n, g } = cur;
   sheet(
-    `<h2>${cur.i == null ? "Adicionar" : "Editar"} · ${esc(cur.m)}</h2><input id="q" placeholder="Buscar alimento" aria-label="Buscar alimento" data-q><div id="fl" style="max-height:30vh;overflow:auto"></div><p><b>${esc(n || "Escolha um alimento")}</b><br><small>${esc(FOOD[n]?.base || "")}</small></p>${inp("Gramas", g, "g", 'id="gr"')}<p id="pv" role="status"></p><div class="f"><button class="p" data-a="ok">Salvar</button>${cur.i != null ? '<button data-a="del">Remover</button>' : '<button data-a="fecha">Cancelar</button>'}</div>`,
+    `<h2>${cur.i == null ? "Adicionar" : "Editar"} · ${esc(cur.m)}</h2>${cur.esc ? "" : '<input id="q" placeholder="Buscar alimento" aria-label="Buscar alimento" data-q><div id="fl" style="max-height:30vh;overflow:auto"></div>'}<p><b>${esc(n || "Escolha um alimento")}</b><br><small>${esc(FOOD[n]?.base || "")}</small></p>${cur.esc ? `<label>Refeição<select id="fm">${MEALS.map((x) => `<option ${x == cur.m ? "selected" : ""}>${x}</option>`).join("")}</select></label>` : ""}${inp("Gramas", g, "g", 'id="gr"')}<p id="pv" role="status"></p><div class="f"><button class="p" data-a="ok">Salvar</button>${cur.i != null ? '<button data-a="del">Remover</button>' : '<button data-a="fecha">Cancelar</button>'}</div>`,
   );
   lista("");
   preview();
@@ -4291,8 +4375,87 @@ function preview() {
   if (!e) return;
   if (cur.n && g) {
     const t = sum(XX(), [[cur.n, g]]);
-    e.textContent = `${f(t.kcal)} kcal · ${f(t.prot, 1)} g prot · ${R0(t.c)}${t.miss ? " · parcial" : ""}`;
+    const L = cur.k ? lacReais(MN().filter((_, j) => j !== cur.i)).find((x) => x.k == cur.k) : null,
+      v = L ? val(cur.n, g, cur.k) : null;
+    e.textContent = `${f(t.kcal)} kcal · ${f(t.prot, 1)} g prot · ${R0(t.c)}${t.miss ? " · parcial" : ""}${v ? ` · +${fq(v)} ${L.un} de ${L.nome} (${f((v / L.falta) * 100)}% da falta)` : ""}`;
   } else e.textContent = "";
+}
+
+/* ---------- NUTRIENTES EM FALTA + BUSCA DE ALIMENTOS ---------- */
+const FMODOS = [
+  ["custo", "Custo-benefício"],
+  ["barato", "Mais barato"],
+  ["qtd", "Maior quantidade"],
+  ["kcal", "Menos calorias"],
+];
+const FSEL = { k: null, modo: FMODOS.some((x) => x[0] == lsGet("configurador-fmodo")) ? lsGet("configurador-fmodo") : "custo" };
+const fq = (v) => f(v, v >= 100 ? 0 : v >= 1 ? 1 : v >= 0.1 ? 2 : 3);
+function lacunaRow(x) {
+  const p = Math.round(x.pc * 100);
+  return `<button class="r gp" data-a="gfind" data-k="${esc(x.k)}" aria-label="${esc(x.nome)}: tem ${fq(x.t)} de ${fq(x.goal)} ${esc(x.un)}, faltam ${fq(x.falta)}. Buscar alimentos"><span class="gl"><b>${esc(x.nome)}</b><b class="negc">falta ${fq(x.falta)} ${esc(x.un)}</b></span><span class="bar" aria-hidden="true"><i style="width:${Math.max(2, Math.min(100, p))}%"></i></span><small>tem ${fq(x.t)} de ${fq(x.goal)} ${esc(x.un)} · ${p}% do ideal${x.part ? " · dado parcial" : ""}</small></button>`;
+}
+function lacunasHTML() {
+  const m = MN();
+  if (!m.length) return "";
+  const A = lacunas(XX(), m),
+    L = A.filter((x) => !x.sd),
+    sd = A.filter((x) => x.sd),
+    top = L.slice(0, 6),
+    resto = L.slice(6);
+  const semDado = sd.length
+    ? `<details data-k="faltsd" ${OPEN.faltsd ? "open" : ""}><summary>Sem dados na base (${sd.length})</summary><small>A base de alimentos não informa estes nutrientes para o seu cardápio, então não dá para dizer se faltam: ${sd.map((x) => esc(x.nome)).join(", ")}.</small></details>`
+    : "";
+  if (!L.length)
+    return `<div class="c"><h2>Nutrientes em falta</h2><p>Nenhum: o cardápio atinge o ideal de todos os nutrientes medidos. 🎉</p>${semDado}</div>`;
+  return `<div class="c"><h2>Nutrientes em falta</h2><small>${L.length} abaixo do ideal diário · cardápio de 1 dia × meta de ${esc(SN().names[pf])}</small>${top.map(lacunaRow).join("")}${resto.length ? `<details data-k="faltmais" ${OPEN.faltmais ? "open" : ""}><summary>Ver mais ${resto.length}</summary>${resto.map(lacunaRow).join("")}</details>` : ""}<div class="g2 mt"><button data-a="gfind" style="grid-column:1/-1">Achar alimentos para preencher</button></div>${semDado}</div>`;
+}
+const lacReais = (m) => lacunas(XX(), m).filter((x) => !x.sd);
+function abreFalta(k) {
+  const L = lacReais(MN());
+  FSEL.k = k && L.some((x) => x.k == k) ? k : null;
+  if (!L.length) return aviso("Não há nutrientes em falta neste cardápio.");
+  sheet(
+    `<h2>Alimentos para preencher</h2><small>Porção padrão de cada alimento · ${L.length} nutriente(s) em falta</small><div id="fx">${fxHTML(L)}</div><button data-a="fecha" class="mt" style="width:100%">Fechar</button>`,
+  );
+}
+function fxHTML(L) {
+  const X = XX(),
+    sel = L.find((x) => x.k == FSEL.k),
+    { lista, semPreco } = sugestoes(X, MN(), L, FSEL.k, FSEL.modo),
+    top = lista.slice(0, 15);
+  return (
+    `<label>Nutriente<select id="fk" aria-label="Nutriente a preencher"><option value="">Todas as faltas juntas</option>${L.map((x) => `<option value="${esc(x.k)}" ${x.k == FSEL.k ? "selected" : ""}>${esc(x.nome)} · faltam ${fq(x.falta)} ${esc(x.un)}</option>`).join("")}</select></label>` +
+    `<div class="chips" role="group" aria-label="Ordenar por">${FMODOS.map(([v, t]) => `<button type="button" data-a="fmodo" data-v="${v}" class="${FSEL.modo == v ? "on" : ""}" aria-pressed="${FSEL.modo == v}">${t}</button>`).join("")}</div>` +
+    (sel
+      ? `<p class="mt"><b>${esc(sel.nome)}</b>: tem ${fq(sel.t)} de ${fq(sel.goal)} ${esc(sel.un)} · <b class="negc">faltam ${fq(sel.falta)} ${esc(sel.un)}</b></p>`
+      : `<p class="mt"><small>Ordem pela média de quanto cada alimento preenche de todas as faltas.</small></p>`) +
+    (top.map((x) => fxItem(x, sel)).join("") || "<p><small>Nenhum alimento da base preenche esta falta com preço conhecido.</small></p>") +
+    (semPreco ? `<small>${semPreco} alimento(s) sem preço ficam de fora desta ordem.</small>` : "")
+  );
+}
+function fxItem(x, sel) {
+  const m = FSEL.modo,
+    dest =
+      m == "barato"
+        ? R(x.c)
+        : m == "custo"
+          ? `${R(x.cFill)} <small>p/ cobrir</small>`
+          : m == "qtd"
+            ? `${f(x.ben)}% <small>da falta</small>`
+            : `${f(x.kb)}% <small>/ 100 kcal</small>`,
+    c0 = x.cs[0],
+    info = sel
+      ? `+${fq(c0.v)} ${esc(c0.un)} · ${f(c0.pi)}% do ideal · ${f(x.kcal)} kcal · ${R(x.c)}`
+      : `Preenche: ${x.cs
+          .slice(0, 3)
+          .map((y) => `${esc(y.nome)} +${f(y.pi)}%`)
+          .join(", ")}${x.cs.length > 3 ? ` e mais ${x.cs.length - 3}` : ""} · ${f(x.kcal)} kcal · ${R(x.c)}`;
+  return `<button class="sr" data-a="fpick" data-n="${esc(x.n)}"><span class="l1"><b>${esc(x.n)} · ${f(x.g)} g</b><span>${dest}</span></span><small>${info}</small>${sel && x.gFill ? `<small>Para fechar a falta: ${f(x.gFill)} g${x.cG != null ? " · " + R(x.cG) : ""}</small>` : ""}${x.ja ? '<small><span class="dim">já está no cardápio</span></small>' : ""}</button>`;
+}
+function fxAtualiza() {
+  const e = $("#fx"),
+    L = lacReais(MN());
+  if (e && L.length) e.innerHTML = fxHTML(L);
 }
 /* ---------- PREÇOS E LISTA DA CASA ---------- */
 function V_precos() {
@@ -4776,14 +4939,24 @@ LST("click", (e) => {
     const x = MN()[i];
     cur = { i, n: x[0], g: x[1], m: x[2] };
     foodForm();
+  } else if (a == "gfind") {
+    abreFalta(d.k);
+  } else if (a == "fmodo") {
+    FSEL.modo = d.v;
+    lsSet("configurador-fmodo", d.v);
+    fxAtualiza();
+  } else if (a == "fpick") {
+    cur = { m: MEALS.includes("Lanche") ? "Lanche" : MEALS[0], n: d.n, g: porc(d.n), esc: 1, k: FSEL.k };
+    foodForm();
   } else if (a == "pickf") {
     cur.n = d.n;
     cur.g = lerValor($("#gr").value);
+    if ($("#fm")) cur.m = $("#fm").value;
     foodForm();
   } else if (a == "ok") {
     const g = lerValor($("#gr").value);
     if (!cur.n || !g) return;
-    const x = [cur.n, g, cur.m],
+    const x = [cur.n, g, cur.esc && $("#fm") ? $("#fm").value : cur.m],
       L = MN();
     cur.i == null ? L.push(x) : (L[cur.i] = x);
     fecha();
@@ -4933,6 +5106,11 @@ LST("input", (e) => {
 });
 LST("change", (e) => {
   const t = e.target;
+  if (t.id == "fk") {
+    FSEL.k = t.value || null;
+    fxAtualiza();
+    return;
+  }
   if (t.id == "arq" && t.files[0]) {
     lerArquivo(t.files[0]);
     t.value = "";
