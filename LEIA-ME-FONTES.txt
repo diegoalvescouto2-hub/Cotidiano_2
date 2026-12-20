@@ -1,0 +1,17 @@
+LEIA PRIMEIRO: CONTEXTO.md (mapa do projeto). Os apps agora estão divididos em src/cot, src/nave e src/configurador (um arquivo por seção); cot.js, nave.js e configurador.js não existem mais.
+Ao pedir uma mudança, envie só os arquivos de src/ da seção relevante (ex.: src/cot/03-hoje.js) + CONTEXTO.md.
+
+FONTES (para editar sem reenviar os HTMLs inteiros)
+core.js          núcleo compartilhado: cálculos, eventos, substituidor, incentivos (afeta os 3 apps)
+shell.js         site único: barra de 5 abas (Hoje, Comida, Dinheiro, Semana, Mais), perfil, rotas por hash (#hoje #comida #dinheiro #semana #mais; aliases #cotidiano #nave-mae #configurador), PLAN que compõe cada aba; isola cada motor em função (build.py faz o embrulho)
+src/cot, src/nave, src/configurador   motores (um arquivo por seção; ver CONTEXTO.md)
+extras.css       estilos novos; orig.css = tema do painel original
+default_snapshot.json / seed_min.json   configuração padrão e base de alimentos
+build.py            gera a pasta out/ pronta para publicar (site único index.html + manifest + sw.js + ícones; cotidiano/, nave-mae/, configurador/ são só redirecionamentos das URLs antigas). Minifica se houver esbuild.
+test.js          testes automáticos (node test.js)   gen_example.js  gera o exemplo (node gen_example.js)
+Ao pedir uma mudança, envie só o arquivo relevante (ex.: cot.js) e descreva o ajuste.
+vendor/xlsx.mini.min.js  biblioteca xlsx embutida (apps funcionam offline, sem CDN).
+test_html.py        teste headless do site único, offline (python3 test_html.py; requer playwright+chromium).
+build.py            gera a pasta out/ pronta para publicar (site único index.html + manifest + sw.js + ícones; cotidiano/, nave-mae/, configurador/ são só redirecionamentos das URLs antigas). Minifica se houver esbuild.
+sync.js             sincronização com a nuvem (Supabase): registros (cotidiano/nave) e configuração (configurador envia, os outros aplicam sozinhos). config.js = endereço do projeto. supabase-setup.sql = tabela.
+Resumo = antiga nave-mãe (slug interno 'nave-mae' mantido: chaves, hash e pasta antiga). shell.js também cuida de: xlsx sob demanda (out/xlsx.js), aviso de nova versão e backup de tudo (botão no topo). core.js: revisaoSemana() alimenta o panorama da Visão (modo Real) do Resumo.
