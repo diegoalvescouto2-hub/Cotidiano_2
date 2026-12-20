@@ -706,7 +706,9 @@ function estoque(X, snap, evs) {
   E.db = E.db || {};
   E.bought = E.bought ?? null;
   const Y = { ...X, stock: E.stock, hb: E.hb, db: E.db, bought: E.bought };
+  const fora = new Set(evs.filter((e) => e.tipo == "fora").map((e) => e.perfil + "|" + e.d));
   for (const e of evs.filter((e) => (e.tipo == "compra" || e.tipo == "refeicao") && e.t > t0).sort(porT)) {
+    if (e.tipo == "refeicao" && fora.has(e.perfil + "|" + e.d)) continue; /* comeu fora de casa: não baixa o estoque */
     if (e.tipo == "compra") {
       const old = Y.bought;
       for (const [n] of need(Y)) Y.db[n] = Y.db[n] ?? old;
@@ -1748,7 +1750,10 @@ ${
     : ""
 }
 <div class="g2"><button data-a="fora">+ Comi algo fora do plano</button><button data-a="falta">O que falta hoje?</button></div>
-<div class="g2 mt"><button data-a="descobrir">Descobrir alternativas</button></div>
+<div class="g2 mt"><button data-a="descobrir">Descobrir alternativas</button>${(() => {
+  const fe = A().find((e) => e.tipo == "fora" && e.perfil == perfil && e.d == d);
+  return `<button data-a="foracasa" aria-pressed="${!!fe}">${fe ? "✓ Fora de casa hoje (desfazer)" : "Comi fora de casa hoje"}</button>`;
+})()}</div>${A().some((e) => e.tipo == "fora" && e.perfil == perfil && e.d == d) ? "<small>Hoje não baixa o estoque da casa; as refeições contam normalmente na dieta.</small>" : ""}
 <div class="c"><h2>Peso da semana</h2>${pesoCard(X)}</div>`;
 }
 function pesoCard(X) {
@@ -2558,6 +2563,11 @@ LST("click", (e) => {
     const g = lerValor($("#dg").value);
     if (!(g > 0)) return;
     abreSub([d.n, g], horaRef(), null);
+  } else if (a == "foracasa") {
+    const fe = A().find((e) => e.tipo == "fora" && e.perfil == perfil && e.d == dia());
+    if (fe) anula(fe.id);
+    else add("fora", perfil, {}, dia());
+    save();
   } else if (a == "falta") abreFalta();
   else if (a == "peso") {
     const p = lerValor($("#pk").value),
