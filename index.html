@@ -1178,12 +1178,34 @@ function limiteLazer(X) {
   const r = orc(X);
   return { D: r.ld + r.merD, T: r.lt + r.merT, J: r.ldt };
 }
+/* Lazer com acumulado: a sobra de cada mês anterior vira saldo ("lazer prévio") do mês seguinte.
+   saldo(m+1) = max(0, saldo(m) + ajustes(m) + limite - gasto(m)); estouro gasta o saldo e nunca vira dívida.
+   Ajustes manuais = eventos 'lazerprev' {quem,valor} (valor negativo reduz), entram no início do mês da data.
+   Início = mês do 1º registro de qualquer tipo. Retorno por quem: {lim (só do mês), gasto, prev (saldo anterior), disp = lim+prev, rest = disp-gasto} */
+const proxMes = (m) => (m.slice(5) == "12" ? +m.slice(0, 4) + 1 + "-01" : m.slice(0, 5) + String(+m.slice(5) + 1).padStart(2, "0"));
 function lazerMes(X, evs, mes) {
   const L = limiteLazer(X),
-    g = { D: 0, T: 0, J: 0 };
-  for (const e of ativos(evs))
-    if (e.tipo == "gasto" && mesDe(e.d) == mes) g[e.v.quem] = (g[e.v.quem] || 0) + n0(e.v.valor);
-  return { D: { lim: L.D, gasto: g.D }, T: { lim: L.T, gasto: g.T }, J: { lim: L.J, gasto: g.J } };
+    A = ativos(evs),
+    K = ["D", "T", "J"],
+    gm = {},
+    am = {};
+  let ini = mes;
+  for (const e of A) {
+    const m = mesDe(e.d);
+    if (m < ini) ini = m;
+    if (e.tipo == "gasto" && K.includes(e.v.quem)) (gm[m] = gm[m] || {})[e.v.quem] = (gm[m]?.[e.v.quem] || 0) + n0(e.v.valor);
+    if (e.tipo == "lazerprev" && K.includes(e.v.quem)) (am[m] = am[m] || {})[e.v.quem] = (am[m]?.[e.v.quem] || 0) + n0(e.v.valor);
+  }
+  const out = {};
+  for (const k of K) {
+    let saldo = 0;
+    for (let m = ini, n = 0; m < mes && n < 600; m = proxMes(m), n++)
+      saldo = Math.max(0, saldo + (am[m]?.[k] || 0) + L[k] - (gm[m]?.[k] || 0));
+    const prev = Math.max(0, saldo + (am[mes]?.[k] || 0)),
+      gasto = gm[mes]?.[k] || 0;
+    out[k] = { lim: L[k], gasto, prev, bruto: saldo + (am[mes]?.[k] || 0), disp: L[k] + prev, rest: L[k] + prev - gasto };
+  }
+  return out;
 }
 function conquistas(X, evs, perfil) {
   const A = ativos(evs),
@@ -2106,27 +2128,29 @@ function V_dinheiro() {
     Lz = lazerMes(X, ST.eventos, mes),
     r = orc(X),
     ult = A()
-      .filter((e) => ["gasto", "entrada", "aporte", "pagou"].includes(e.tipo))
+      .filter((e) => ["gasto", "entrada", "aporte", "pagou", "lazerprev"].includes(e.tipo))
       .slice(-5)
       .reverse();
   const nm = (k) => (k == "D" ? nomeP(0) : k == "T" ? nomeP(1) : "Juntos"),
     barra = (k) => {
       const z = Lz[k],
-        rest = z.lim - z.gasto,
-        pc = z.lim > 0 ? Math.min(100, (z.gasto / z.lim) * 100) : z.gasto > 0 ? 100 : 0;
-      return `<div class="r"><span>${esc(nm(k))}</span><b class="${rest < 0 ? "neg" : ""}">${rest >= 0 ? "resta " + R0(rest) : "passou " + R0(-rest)}</b></div><div class="bar" role="progressbar" aria-label="Lazer ${esc(nm(k))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.floor(pc)}"><i style="width:${pc}%"></i></div><small>${R0(z.gasto)} de ${R0(z.lim)}</small>`;
+        rest = z.rest,
+        pc = z.disp > 0 ? Math.min(100, (z.gasto / z.disp) * 100) : z.gasto > 0 ? 100 : 0;
+      return `<div class="r"><span>${esc(nm(k))}</span><b class="${rest < 0 ? "neg" : ""}">${rest >= 0 ? "resta " + R0(rest) : "passou " + R0(-rest)}</b></div><div class="bar" role="progressbar" aria-label="Lazer ${esc(nm(k))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.floor(pc)}"><i style="width:${pc}%"></i></div><small>${R0(z.gasto)} de ${R0(z.disp)}${z.prev > 0 ? ` · ${R0(z.lim)} do mês + ${R0(z.prev)} acumulado` : ""}</small>`;
     };
   const desc = (e) =>
     e.tipo == "gasto"
       ? [`${QN[e.v.quem] || ""} gastou`, e.v.descricao || e.v.categoria, -e.v.valor]
-      : e.tipo == "entrada"
+      : e.tipo == "lazerprev"
+        ? [`${QN[e.v.quem] || ""} · lazer acumulado`, "ajuste", e.v.valor]
+        : e.tipo == "entrada"
         ? ["Entrou", e.v.fonte, e.v.valor]
         : e.tipo == "aporte"
           ? ["Guardou", (MET.find((m) => m[0] == e.v.meta) || [, e.v.meta])[1], e.v.valor]
           : ["Pagou", e.v.nome, -e.v.valor];
   return `<header class="hero"><h1>Dinheiro</h1><b class="big">${R0(Math.max(0, r.l4 + r.merD + r.merT))}</b><small>para lazer e mérito no mês (planejado)</small></header>
 <div class="g2 big4"><button class="p" data-a="gastei">+ Gastei</button><button data-a="entrou">+ Entrou</button><button data-a="guardei">+ Guardei</button><button data-a="paguei">Paguei</button></div>
-<div class="c"><h2>Lazer de ${["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"][+mes.slice(5) - 1]}</h2>${barra("D")}${solo() ? "" : barra("T") + barra("J")}</div>
+<div class="c"><h2>Lazer de ${["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"][+mes.slice(5) - 1]}</h2>${barra("D")}${solo() ? "" : barra("T") + barra("J")}<button data-a="lzprev" class="mt" style="width:100%">Ajustar lazer acumulado</button></div>
 <div class="c"><h2>Últimos lançamentos</h2><button data-a="pdflanc" style="width:100%;margin-bottom:8px">Gerar PDF de todos os lançamentos</button>${
     ult
       .map((e) => {
@@ -2161,8 +2185,34 @@ function gsalva() {
   fecha();
   save();
   const z = lazerMes(XX(), ST.eventos, mesDe(dia()))[q],
-    r = z.lim - z.gasto;
+    r = z.rest;
   festa(r >= 0 ? `Anotado. Ainda resta ${R0(r)} de lazer` : "Anotado. Mês que vem a gente reequilibra");
+}
+let LQ = "D";
+function abreLzPrev() {
+  LQ = solo() || perfil == 0 ? "D" : "T";
+  telaLzPrev();
+}
+function telaLzPrev() {
+  const z = lazerMes(XX(), ST.eventos, mesDe(dia()))[LQ],
+    seg = solo()
+      ? ""
+      : `<div class="seg" role="group" aria-label="Quem">${["D", "T", "J"].map((k) => `<button data-a="quem3" data-v="${k}" class="${LQ == k ? "on" : ""}" aria-pressed="${LQ == k}">${k == "J" ? "Juntos" : esc(nomeP(k == "D" ? 0 : 1))}</button>`).join("")}</div>`;
+  sheet(
+    `<h2>Lazer acumulado</h2><small>É o que sobrou do lazer dos meses anteriores e soma ao limite do mês. O app calcula sozinho a partir dos seus registros; aqui você corrige o total (por exemplo, para incluir meses de antes do app). Agora está em ${R0(z.prev)}.</small>${seg}<label>Acumulado de meses anteriores (R$)<input id="lv" inputmode="decimal" value="${String(Math.round(z.prev * 100) / 100).replace(".", ",")}" autofocus></label><button class="p mt" style="width:100%" data-a="lzsalva">Salvar</button><button data-a="fecha" class="mt" style="width:100%">Cancelar</button>`,
+  );
+}
+function lzsalva() {
+  const t = $("#lv").value.trim(),
+    v = lerValor(t);
+  if (!t || !(v >= 0)) return $("#lv").focus();
+  const z = lazerMes(XX(), ST.eventos, mesDe(dia()))[LQ],
+    delta = Math.round((v - z.bruto) * 100) / 100;
+  fecha();
+  if (!delta) return festa("Já estava assim");
+  add("lazerprev", LQ == "J" ? "casal" : LQ == "D" ? 0 : 1, { quem: LQ, valor: delta, nota: "ajuste" });
+  save();
+  festa(`Lazer acumulado: ${R0(v)}`);
 }
 function abreEntrou() {
   DQ = solo() || perfil == 0 ? "D" : "T";
@@ -2662,6 +2712,11 @@ LST("click", (e) => {
     save();
   } else if (a == "fin") fin();
   else if (a == "gastei") abreGastei();
+  else if (a == "lzprev") abreLzPrev();
+  else if (a == "quem3") {
+    LQ = d.v;
+    telaLzPrev();
+  } else if (a == "lzsalva") lzsalva();
   else if (a == "quem") {
     DQ = d.v;
     telaGastei();
@@ -3553,14 +3608,15 @@ function V_dinheiro() {
     pg = (t) =>
       noMes.filter((e) => e.tipo == "pagou" && e.v.tipo == t).reduce((s, e) => s + n0(e.v.valor), 0),
     entr = noMes.filter((e) => e.tipo == "entrada").reduce((s, e) => s + n0(e.v.valor), 0);
-  const pv = [
+  const sfx = (z) => (z.prev > 0 ? " (com acumulado)" : ""),
+    pv = [
     { l: "Entradas", plan: r.E, real: entr },
-    { l: nomeP(0) + " · lazer", plan: Lz.D.lim, real: Lz.D.gasto, over: 1 },
+    { l: nomeP(0) + " · lazer" + sfx(Lz.D), plan: Lz.D.disp, real: Lz.D.gasto, over: 1 },
     ...(solo()
       ? []
       : [
-          { l: nomeP(1) + " · lazer", plan: Lz.T.lim, real: Lz.T.gasto, over: 1 },
-          { l: "Lazer juntos", plan: Lz.J.lim, real: Lz.J.gasto, over: 1 },
+          { l: nomeP(1) + " · lazer" + sfx(Lz.T), plan: Lz.T.disp, real: Lz.T.gasto, over: 1 },
+          { l: "Lazer juntos" + sfx(Lz.J), plan: Lz.J.disp, real: Lz.J.gasto, over: 1 },
         ]),
     { l: "Assinaturas", plan: r.ass, real: pg("assinatura") },
     { l: "Dívidas", plan: r.div, real: pg("divida") },
