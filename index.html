@@ -369,12 +369,61 @@ const dow = (d) => new Date(Date.parse(d)).getUTCDay(),
 const diasEntre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 const FOOD = Object.fromEntries(SEED.foods.map((x) => [x[0], { g: x[1], base: x[2], v: x[3] }]));
 const NI = (k) => SEED.nk.indexOf(k);
-const incerto = (n) => (SEED.inc && SEED.inc[n]) || null; // aviso de valor nutricional incerto (seed_min.json "inc")
+const incerto = (n) => (FOOD[n]?.custom ? null : (SEED.inc && SEED.inc[n]) || null); // aviso de valor nutricional incerto (seed_min.json "inc"); produto cadastrado/editado pelo usuário não avisa
 const n0 = (v) => +v || 0,
   assM = (x) => (x[2] == "anual" ? n0(x[1]) / 12 : n0(x[1])),
   divOn = (x) => x[2] == null || x[2] > 0;
 const PORC_N = { "Castanha-do-Brasil": 5, "Biscoito cream cracker": 30 };
-const porc = (n) => PORC_N[n] ?? (PORC[FOOD[n]?.g] || 100);
+const porc = (n) => FOOD[n]?.porc ?? PORC_N[n] ?? (PORC[FOOD[n]?.g] || 100);
+/* ---------- produtos cadastrados ou editados pelo usuário (snap.custom) ----------
+   Cada item: {n, g, base, v:[valores por 100 g na ordem de SEED.nk], porc, marca, obs}.
+   Se o nome já existe na base, o item SUBSTITUI o alimento da base (edição); senão é um alimento novo.
+   registraCustom é idempotente (só refaz quando a lista muda) e é chamada por buildX, então todos os motores enxergam os mesmos produtos. */
+const BASE_FOODS = SEED.foods.map((x) => x),
+  BASE_NOMES = new Set(BASE_FOODS.map((x) => x[0]));
+let CUSTOM_SIG = "[]";
+const numOuNull = (x) => (x == null || x === "" || !isFinite(+x) ? null : +x);
+function valoresCustom(c) {
+  const k = SEED.nk.length,
+    v = (Array.isArray(c && c.v) ? c.v : []).slice(0, k).map(numOuNull);
+  while (v.length < k) v.push(null);
+  return v;
+}
+function registraCustom(list) {
+  list = Array.isArray(list) ? list : [];
+  const sig = JSON.stringify(list);
+  if (sig === CUSTOM_SIG) return false;
+  CUSTOM_SIG = sig;
+  for (const k of Object.keys(FOOD)) delete FOOD[k];
+  for (const x of BASE_FOODS) FOOD[x[0]] = { g: x[1], base: x[2], v: x[3] };
+  const foods = BASE_FOODS.map((x) => x),
+    idx = new Map(foods.map((x, i) => [x[0], i])),
+    extra = [],
+    vistos = new Set();
+  for (const c of list) {
+    const n = c && typeof c.n == "string" ? c.n.trim() : "";
+    if (!n || vistos.has(n)) continue;
+    vistos.add(n);
+    const g = c.g || "Vegetal",
+      base = c.base || "Valores por 100 g (cadastro próprio)",
+      v = valoresCustom(c),
+      ov = idx.has(n);
+    if (ov) foods[idx.get(n)] = [n, g, base, v];
+    else extra.push([n, g, base, v]);
+    FOOD[n] = { g, base, v, custom: true, ov, porc: +c.porc > 0 ? +c.porc : null, marca: c.marca || "", obs: c.obs || "" };
+  }
+  SEED.foods.length = 0;
+  for (const x of extra) SEED.foods.push(x); /* os do usuário primeiro */
+  for (const x of foods) SEED.foods.push(x);
+  return true;
+}
+/* onde um produto aparece (para avisar antes de remover): cardápios e preço vinculado */
+function usoProduto(snap, n) {
+  return {
+    cardapios: [0, 1].map((i) => (snap["menu" + i] || []).filter((x) => x[0] == n).length),
+    preco: !!(snap.prices && snap.prices[n] && (snap.prices[n].o || snap.prices[n].p != null)),
+  };
+}
 /* ---------- contexto X: tudo que as funções precisam (equivale ao S do original) ---------- */
 const weight = (X) =>
   X.log
@@ -747,6 +796,7 @@ function estoque(X, snap, evs) {
   return { stock: Y.stock, hb: Y.hb, db: Y.db, bought: Y.bought };
 }
 function buildX(snap, eventos, perfil, date) {
+  registraCustom(snap.custom);
   const evs = ativos(eventos),
     d = date || hoje(),
     prices = JSON.parse(JSON.stringify(snap.prices)),
@@ -1243,6 +1293,7 @@ function snapDeBackup(o) {
       prof1: p2.prof || o.prof,
       orc: o.orc,
       alvos: o.alvos || {},
+      custom: o.custom || [],
       freq: [o.freq ?? 1, p2.freq ?? 0.5],
       days: o.days || 7,
       log: [o.log || [], p2.log || []],
@@ -1338,6 +1389,10 @@ function revisaoSemana(XI, evs, fim, perfis, quem) {
 }
 const CORE_API = {
   revisaoSemana,
+  registraCustom,
+  usoProduto,
+  valoresCustom,
+  BASE_NOMES,
   FOOD,
   SEED,
   NI,
@@ -1595,6 +1650,7 @@ function carrega() {
   };
   ST.eventos = ST.eventos || [];
   ST.tick = ST.tick || {};
+  registraCustom(ST.snap && ST.snap.custom);
   if (!aba || !NAV.some((x) => x[0] == aba)) aba = "hoje";
 }
 const XX = () => CX || (CX = buildX(ST.snap, ST.eventos, perfil, hoje())),
@@ -2836,6 +2892,7 @@ function carrega() {
   }
   NS = o || { ver: 1, snap: JSON.parse(JSON.stringify(DEFAULT_SNAP)), eventos: [], importados: [] };
   NS.importados = NS.importados || [];
+  registraCustom(NS.snap && NS.snap.custom);
   if (!TABS.some((t) => t[0] == tab)) tab = "visao";
 }
 function save() {
@@ -4192,6 +4249,8 @@ function garante(s) {
   s.days = s.days || 7;
   s.log = [s.log?.[0] || [], s.log?.[1] || []];
   s.alvos = limpa(s.alvos);
+  s.custom = Array.isArray(s.custom) ? s.custom : [];
+  registraCustom(s.custom);
   const e = (s.est = s.est || {});
   e.stock = e.stock || {};
   e.hb = e.hb || {};
@@ -4292,6 +4351,7 @@ function cfgObj() {
     prof1: s.prof1,
     orc: s.orc,
     alvos: limpa(s.alvos),
+    custom: s.custom,
     freq: s.freq,
     days: s.days,
     log: s.log,
@@ -4389,7 +4449,7 @@ const nz = (s) =>
 function foodForm() {
   const { n, g } = cur;
   sheet(
-    `<h2>${cur.i == null ? "Adicionar" : "Editar"} · ${esc(cur.m)}</h2>${cur.esc ? "" : '<input id="q" placeholder="Buscar alimento" aria-label="Buscar alimento" data-q><div id="fl" style="max-height:30vh;overflow:auto"></div>'}<p><b>${esc(n || "Escolha um alimento")}</b><br><small>${esc(FOOD[n]?.base || "")}</small></p>${cur.esc ? `<label>Refeição<select id="fm">${MEALS.map((x) => `<option ${x == cur.m ? "selected" : ""}>${x}</option>`).join("")}</select></label>` : ""}${inp("Gramas", g, "g", 'id="gr"')}<p id="pv" role="status"></p><div class="f"><button class="p" data-a="ok">Salvar</button>${cur.i != null ? '<button data-a="del">Remover</button>' : '<button data-a="fecha">Cancelar</button>'}</div>`,
+    `<h2>${cur.i == null ? "Adicionar" : "Editar"} · ${esc(cur.m)}</h2>${cur.esc ? "" : '<input id="q" placeholder="Buscar alimento" aria-label="Buscar alimento" data-q><div id="fl" style="max-height:30vh;overflow:auto"></div><button type="button" data-a="pr-novo" style="width:100%;margin-top:6px">Não achou? + Cadastrar produto novo</button>'}<p><b>${esc(n || "Escolha um alimento")}</b><br><small>${esc(FOOD[n]?.base || "")}</small></p>${cur.esc ? `<label>Refeição<select id="fm">${MEALS.map((x) => `<option ${x == cur.m ? "selected" : ""}>${x}</option>`).join("")}</select></label>` : ""}${inp("Gramas", g, "g", 'id="gr"')}<p id="pv" role="status"></p><div class="f"><button class="p" data-a="ok">Salvar</button>${cur.i != null ? '<button data-a="del">Remover</button>' : '<button data-a="fecha">Cancelar</button>'}</div>`,
   );
   lista("");
   preview();
@@ -4399,10 +4459,10 @@ function lista(q) {
   if (e)
     e.innerHTML = SEED.foods
       .filter((x) => nz(x[0]).includes(nz(q)))
-      .slice(0, 120)
+      .slice(0, 200)
       .map(
         (x) =>
-          `<button data-a="pickf" data-n="${esc(x[0])}" style="width:100%;text-align:left">${esc(x[0])}<br><small>${esc(x[2])}${incerto(x[0]) ? " · ⚠ conferir rótulo" : ""}</small></button>`,
+          `<button data-a="pickf" data-n="${esc(x[0])}" style="width:100%;text-align:left">${esc(x[0])}<br><small>${esc(x[2])}${FOOD[x[0]]?.custom ? " · ✎ seu cadastro" : ""}${incerto(x[0]) ? " · ⚠ conferir rótulo" : ""}</small></button>`,
       )
       .join("");
 }
@@ -4543,6 +4603,201 @@ function prodForm(i) {
       )}</select></label><div class="f mt"><button class="p" data-a="okh">Salvar</button>${i >= 0 ? '<button data-a="delh">Remover</button>' : '<button data-a="fecha">Cancelar</button>'}</div>`,
   );
 }
+/* ---------- PRODUTOS: cadastro completo e edição ----------
+   Guarda em snap.custom (ver registraCustom no core.js). Alimento com o mesmo nome de um da base = edição dele.
+   Preço/embalagem/rendimento ficam em snap.prices (mesmo mecanismo do formulário de preço). */
+const NUT_PRINC = ["Kcal", "Proteina", "Fibra", "Sodio"];
+const NUT_GRUPOS = ["Aminoácidos essenciais", "Ácidos graxos essenciais", "Vitaminas", "Minerais"];
+function nutMeta() {
+  const o = {};
+  for (const m of DEFAULT_SNAP.metas[0] || []) o[m[0]] = { nome: m[1], grupo: m[2], un: m[3] };
+  return o;
+}
+let PC = { i: -1, n: "", ov: false };
+function V_produtos() {
+  const s = SN(),
+    L = s.custom || [],
+    X = XX(),
+    novos = L.map((c, i) => [c, i]).filter(([c]) => !BASE_NOMES.has(c.n)),
+    eds = L.map((c, i) => [c, i]).filter(([c]) => BASE_NOMES.has(c.n)),
+    linha = ([c, i]) => {
+      const v = valoresCustom(c),
+        p = price(X, c.n),
+        kc = v[NI("Kcal")];
+      return rowB(
+        "pr-edit",
+        i,
+        esc(c.n) + (c.marca ? ` · ${esc(c.marca)}` : ""),
+        `${esc(c.g)} · ${kc == null ? "sem kcal" : f(kc) + " kcal/100 g"} · ${p.ok ? R(p.v) + " / " + f(p.e) + " g" : "sem preço"}`,
+      );
+    },
+    jaEd = new Set(eds.map(([c]) => c.n)),
+    base = BASE_FOODS.map((x) => x[0])
+      .filter((n) => !jaEd.has(n))
+      .sort((a, b) => a.localeCompare(b, "pt-BR"));
+  return (
+    `<h2 class="sec">Produtos</h2><div class="c"><b>${novos.length}</b> produto${novos.length == 1 ? "" : "s"} seu${novos.length == 1 ? "" : "s"} · <b>${eds.length}</b> alimento${eds.length == 1 ? "" : "s"} da base corrigido${eds.length == 1 ? "" : "s"}<br><small>Cadastre o que não está na base (com a tabela nutricional do rótulo, preço e embalagem) e corrija valores dos que já existem.</small><button class="p mt" data-a="pr-novo" style="width:100%">+ Cadastrar produto</button></div>` +
+    `<div class="c"><h2>Seus produtos</h2>${novos.map(linha).join("") || "<small>Nenhum ainda.</small>"}</div>` +
+    `<div class="c"><h2>Alimentos da base corrigidos</h2>${eds.map(linha).join("") || "<small>Nenhum. Se um valor da base estiver diferente do rótulo, escolha abaixo e corrija.</small>"}` +
+    `<label class="mt">Corrigir um alimento da base<select id="pr-base" aria-label="Corrigir um alimento da base"><option value="">Escolha o alimento…</option>${base.map((n) => `<option>${esc(n)}</option>`).join("")}</select></label></div>`
+  );
+}
+function prodCadForm(i, nomeBase) {
+  const s = SN(),
+    L = s.custom || [];
+  let c = i >= 0 ? L[i] : null,
+    ov = false;
+  if (!c && nomeBase) {
+    const b = BASE_FOODS.find((x) => x[0] == nomeBase);
+    if (!b) return;
+    c = { n: b[0], g: b[1], base: b[2], v: b[3].slice() };
+    ov = true;
+  }
+  if (c && BASE_NOMES.has(c.n)) ov = true;
+  const edita = !!c;
+  PC = { i: i >= 0 ? i : -1, n: c ? c.n : "", ov, base: c && c.base };
+  const NM = nutMeta(),
+    v = c ? valoresCustom(c) : SEED.nk.map(() => null),
+    campo = (k) => {
+      const m = NM[k] || { nome: k, un: "" };
+      return inp(`${k == "Kcal" ? "Calorias" : esc(m.nome)} (${esc(m.un)})`, v[NI(k)], "x", `data-nk="${k}"`);
+    },
+    grupo = (gn) => {
+      const ks = SEED.nk.filter((k) => NM[k] && NM[k].grupo == gn && !NUT_PRINC.includes(k));
+      return ks.length ? `<details class="mt"><summary>${esc(gn)} (${ks.length})</summary><div class="f">${ks.map(campo).join("")}</div></details>` : "";
+    },
+    p = edita ? price(XX(), c.n) : { v: null, e: null, r: 1, o: null },
+    g0 = c ? c.g : "Vegetal",
+    por = c && FOOD[c.n] ? FOOD[c.n].porc : null;
+  sheet(
+    `<h2>${edita ? (ov ? "Corrigir alimento da base" : "Editar produto") : "Cadastrar produto"}</h2>` +
+      `<label>Nome<input id="pr-n" value="${esc(c ? c.n : "")}" ${edita ? "readonly" : ""} autocomplete="off"></label>` +
+      (edita ? `<small>O nome não muda depois de cadastrado, para não perder o histórico.</small>` : "") +
+      `<label>Marca (opcional)<input id="pr-m" value="${esc(c ? c.marca || "" : "")}" autocomplete="off"></label>` +
+      `<label>Categoria<select id="pr-g">${GR.map((x) => `<option ${x == g0 ? "selected" : ""}>${x}</option>`).join("")}</select></label>` +
+      inp("Porção padrão (g, opcional)", por, "x", 'id="pr-p"') +
+      `<small id="pr-ph">Em branco usa o padrão da categoria (${f(PORC[g0] || 100)} g).</small>` +
+      `<h3 class="mt">Nutrição</h3>` +
+      (ov ? "" : `<label>Os valores do rótulo são por<select id="pr-b"><option value="100">100 g</option><option value="p">uma porção</option></select></label><div id="pr-bgw" hidden>${inp("Tamanho da porção do rótulo (g)", "", "x", 'id="pr-bg"')}</div>`) +
+      `<small>Copie da tabela nutricional. Deixe em branco o que o rótulo não informa (fica como dado parcial). ${ov ? "Valores por 100 g." : "Eu converto para 100 g."}</small>` +
+      `<div class="f mt">${NUT_PRINC.map(campo).join("")}</div>` +
+      NUT_GRUPOS.map(grupo).join("") +
+      `<h3 class="mt">Preço e embalagem (opcional)</h3>` +
+      `<label>Produto da sua lista da casa<select id="pr-po"><option value="">Nenhum (preço estimado)</option>${SN().house.map((x) => `<option ${x[0] == p.o ? "selected" : ""}>${esc(x[0])}</option>`).join("")}</select></label>` +
+      inp("Preço da embalagem (R$)", p.v, "x", 'id="pr-pv"') +
+      inp("Embalagem (g)", p.e, "x", 'id="pr-pe"') +
+      inp("Rendimento (prato ÷ compra)", p.r == null ? 1 : p.r, "x", 'id="pr-pr"') +
+      `<label>Observações (opcional)<input id="pr-o" value="${esc(c ? c.obs || "" : "")}" autocomplete="off"></label>` +
+      `<p id="pr-err" class="al" role="alert" hidden></p>` +
+      `<div class="f mt"><button class="p" data-a="pr-ok">Salvar</button><button data-a="fecha">Cancelar</button></div>` +
+      (edita ? `<button class="mt" data-a="pr-del" style="width:100%">${ov ? "Restaurar valores originais" : "Remover produto"}</button>` : ""),
+  );
+}
+function prErro(t) {
+  const e = $("#pr-err");
+  if (!e) return;
+  e.textContent = t;
+  e.hidden = false;
+  e.scrollIntoView && e.scrollIntoView({ block: "nearest" });
+}
+function prSalva() {
+  const s = SN(),
+    L = (s.custom = s.custom || []),
+    n = $("#pr-n").value.trim();
+  if (!n) return prErro("Dê um nome ao produto.");
+  const novo = PC.i < 0 && !PC.ov;
+  if (novo && (BASE_NOMES.has(n) || L.some((x) => x.n == n)))
+    return prErro("Já existe um alimento com este nome. Use outro nome ou edite o existente.");
+  let fator = 1;
+  if (!PC.ov && $("#pr-b") && $("#pr-b").value == "p") {
+    const gp = lerValor($("#pr-bg").value);
+    if (!(gp > 0)) return prErro("Informe o tamanho da porção do rótulo, em gramas.");
+    fator = 100 / gp;
+  }
+  const NM = nutMeta(),
+    v = SEED.nk.map(() => null);
+  for (const el of D.querySelectorAll("[data-nk]")) {
+    const k = el.dataset.nk,
+      raw = el.value.trim();
+    if (!raw) continue;
+    const x = lerValor(raw);
+    if (x == null) return prErro(`Valor inválido em ${(NM[k] || { nome: k }).nome}. Use só números.`);
+    v[NI(k)] = +(x * fator).toFixed(4);
+  }
+  if (v[NI("Kcal")] == null || v[NI("Proteina")] == null)
+    return prErro("Informe calorias e proteína (pode ser 0).");
+  const pv = lerValor($("#pr-pv").value),
+    pe = lerValor($("#pr-pe").value),
+    pr = lerValor($("#pr-pr").value),
+    po = $("#pr-po").value || null,
+    pp = lerValor($("#pr-p").value);
+  if ($("#pr-p").value.trim() && !(pp > 0)) return prErro("A porção padrão precisa ser maior que zero.");
+  if ((pv != null || po) && !(pe > 0)) return prErro("Para o preço valer, informe também a embalagem em gramas.");
+  const item = {
+    n,
+    g: $("#pr-g").value,
+    base: PC.ov && PC.base ? PC.base : "Valores por 100 g (cadastro próprio)",
+    v,
+    porc: pp > 0 ? pp : null,
+    marca: $("#pr-m").value.trim(),
+    obs: $("#pr-o").value.trim(),
+  };
+  const ix = L.findIndex((x) => x.n == n);
+  ix >= 0 ? (L[ix] = item) : L.push(item);
+  const old = s.prices[n] || {};
+  if (pv != null || po || s.prices[n]) {
+    if (po && po == old.o && pv != null) {
+      const h = s.house.find((x) => x[0] == po);
+      if (h) h[2] = pv;
+    }
+    s.prices[n] = { o: po, p: po ? null : pv, e: pe, r: pr > 0 ? pr : 1 };
+  }
+  fecha();
+  save();
+  festa(PC.ov ? "Alimento corrigido" : "Produto salvo");
+}
+LST("click", (e) => {
+  const t = e.target.closest('[data-a^="pr-"]');
+  if (!t) return;
+  const a = t.dataset.a,
+    s = SN();
+  if (a == "pr-novo") prodCadForm(-1);
+  else if (a == "pr-edit") prodCadForm(+t.dataset.i);
+  else if (a == "pr-ok") prSalva();
+  else if (a == "pr-del") {
+    const n = PC.n,
+      u = usoProduto(s, n);
+    if (!PC.ov && (u.cardapios[0] || u.cardapios[1])) {
+      const q = [0, 1].filter((i) => u.cardapios[i]).map((i) => s.names[i]);
+      return aviso(`“${n}” está no cardápio de ${q.join(" e ")}. Tire-o de lá antes de remover.`);
+    }
+    sheet(
+      PC.ov
+        ? `<p>Voltar “${esc(n)}” aos valores originais da base? Suas correções serão descartadas.</p><div class="f"><button class="p" data-a="pr-del2">Sim, restaurar</button><button data-a="fecha">Cancelar</button></div>`
+        : `<p>Remover “${esc(n)}”? Registros antigos que usam este produto ficam sem valores nutricionais.</p><div class="f"><button class="p" data-a="pr-del2">Sim, remover</button><button data-a="fecha">Cancelar</button></div>`,
+    );
+  } else if (a == "pr-del2") {
+    const n = PC.n;
+    s.custom = (s.custom || []).filter((x) => x.n != n);
+    if (!PC.ov) delete s.prices[n];
+    fecha();
+    save();
+    festa(PC.ov ? "Valores originais" : "Produto removido");
+  }
+});
+LST("change", (e) => {
+  const t = e.target;
+  if (t.id == "pr-base" && t.value) {
+    prodCadForm(-1, t.value);
+    t.value = "";
+  } else if (t.id == "pr-b") {
+    const w = $("#pr-bgw");
+    if (w) w.hidden = t.value != "p";
+  } else if (t.id == "pr-g") {
+    const h = $("#pr-ph");
+    if (h) h.textContent = `Em branco usa o padrão da categoria (${f(PORC[t.value] || 100)} g).`;
+  }
+});
 /* ---------- PERFIL E METAS ---------- */
 function V_perfil() {
   const s = SN(),
@@ -4919,7 +5174,7 @@ async function importX(file) {
   }
 }
 /* ---------- tela ---------- */
-const VIEWS = { cardapio: V_cardapio, precos: V_precos, perfil: V_perfil, orcamento: V_orc, ajustes: V_ajustes };
+const VIEWS = { cardapio: V_cardapio, precos: V_precos, produtos: V_produtos, perfil: V_perfil, orcamento: V_orc, ajustes: V_ajustes };
 function view(n) {
   try {
     return VIEWS[n]();
@@ -5252,7 +5507,7 @@ const TABS=[['hoje','Hoje','<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 1
 const ROTAS={hoje:'hoje',comida:'comida',dinheiro:'dinheiro',semana:'semana',mais:'mais',cotidiano:'hoje','nave-mae':'semana',configurador:'mais'};
 const PLAN={
  hoje:()=>[['cotidiano','hoje']],
- comida:s=>s=='ana'?[['nave-mae','seg'],['nave-mae','dieta'],['nave-mae','compras'],['nave-mae','metaspeso']]:[['cotidiano','compras'],['configurador','cardapio'],['configurador','precos']],
+ comida:s=>s=='ana'?[['nave-mae','seg'],['nave-mae','dieta'],['nave-mae','compras'],['nave-mae','metaspeso']]:[['cotidiano','compras'],['configurador','cardapio'],['configurador','precos'],['configurador','produtos']],
  dinheiro:()=>[['cotidiano','dinheiro'],['h','Análise do mês'],['nave-mae','seg'],['nave-mae','dinheiro'],['nave-mae','metasfin'],['configurador','orcamento']],
  semana:()=>[['nave-mae','seg'],['nave-mae','visao']],
  mais:()=>[['cotidiano','eu'],['s','solo'],['configurador','perfil'],['configurador','ajustes'],['nave-mae','dados']]};
