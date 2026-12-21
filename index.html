@@ -2203,12 +2203,23 @@ function V_dinheiro() {
   }${
     solo() || CAS ? "" : `<details class="oi par" data-ab="par"${ABERTO.par ? " open" : ""}><summary>Ver ${esc(nomeP(outro == "D" ? 0 : 1))}</summary>${lazer(outro)}</details>`
   }</div>`;
-  /* total das linhas visíveis (o parceiro recolhido fica de fora) */
-  const sobra = vis.reduce((s, k) => s + Lz[k].rest, 0) + (mostraP ? Pz.rest : 0) + (mostraM ? Mz.rest : 0),
-    doMes = A().filter((e) => mesDe(e.d) == mes),
+  /* caixa do mês = entrou - gastou - guardou; falta = contas do "Paguei" ainda abertas; livre = caixa - falta */
+  const doMes = A().filter((e) => mesDe(e.d) == mes),
     soma = (t) => doMes.filter((e) => e.tipo == t).reduce((s, e) => s + n0(e.v.valor), 0),
     entrou = soma("entrada"),
-    gastou = Mz.gasto + soma("pagou") + Lz.D.gasto + Lz.T.gasto + Lz.J.gasto;
+    gastou = Mz.gasto + soma("pagou") + Lz.D.gasto + Lz.T.gasto + Lz.J.gasto + Math.max(0, -Pz.rest),
+    guardou = soma("aporte"),
+    falta = [
+      ...X.orc.ass.map((x) => ["assinatura", x[0], assM(x)]),
+      ...X.orc.div.filter(divOn).map((x) => ["divida", x[0], n0(x[1])]),
+      ...Object.entries(X.orc.fix).map(([k, v]) => ["fixo", FIXL[k] || k, n0(v)]),
+      ...(X.orc.extra || []).map((x) => ["extra", x[0], n0(x[1])]),
+    ]
+      .filter(([t, n]) => !doMes.some((e) => e.tipo == "pagou" && e.v.tipo == t && e.v.nome == n))
+      .reduce((s, x) => s + x[2], 0),
+    caixa = entrou - gastou - guardou,
+    livre = caixa - falta,
+    sg = (v) => (Math.round(v) < 0 ? "−" : "") + R0(Math.abs(v));
   const desc = (e) =>
     e.tipo == "gasto"
       ? [`${QN[e.v.quem] || ""} gastou`, e.v.descricao || e.v.categoria, -e.v.valor]
@@ -2219,7 +2230,7 @@ function V_dinheiro() {
         : e.tipo == "aporte"
           ? ["Guardou", (MET.find((m) => m[0] == e.v.meta) || [, e.v.meta])[1], e.v.valor]
           : ["Pagou", e.v.nome, -e.v.valor];
-  return `<header class="hero" id="d-mes"><h1>Dinheiro</h1><b class="big">${R0(Math.abs(sobra))}</b><small>${sobra < 0 ? "passou no mês" : "resta no mês"}</small><small class="fluxo">Entrou ${R0(entrou)}. Gastou ${R0(gastou)}${solo() ? "" : " (casa toda)"}.</small></header>
+  return `<header class="hero" id="d-mes"><h1>Dinheiro</h1><b class="big" id="d-livre">${sg(livre)}</b><small>livre no mês (em caixa menos o que falta pagar)</small><div class="stats"><div><b id="d-caixa">${sg(caixa)}</b><br><small>em caixa no mês</small></div><div><b id="d-falta">${R0(falta)}</b><br><small>falta pagar</small></div></div><small class="fluxo">Entrou ${R0(entrou)}. Gastou ${R0(gastou)}. Guardou ${R0(guardou)}${solo() ? "" : " (casa toda)"}.</small></header>
 <div class="chips" role="group" aria-label="Ir para">${[["d-orc", "Mês"], ["d-lanc", "Lançamentos"], ["sec-ana", "Análise"], ["sec-plan", "Planejar"]].map(([v, t]) => `<button data-a="ir" data-v="${v}">${t}</button>`).join("")}</div>
 <div class="g2 big4"><button class="p" data-a="gastei">+ Gastei</button><button data-a="entrou">+ Entrou</button><button data-a="guardei">+ Guardei</button><button data-a="paguei">Paguei</button></div>
 ${cartao}
@@ -2502,12 +2513,13 @@ function abrePaguei() {
       ...Object.entries(X.orc.fix)
         .filter(([, v]) => n0(v) > 0)
         .map(([k, v]) => ["fixo", FIXL[k] || k, n0(v)]),
+      ...(X.orc.extra || []).filter((x) => n0(x[1]) > 0).map((x) => ["extra", x[0], n0(x[1])]),
     ];
   sheet(
     `<h2>Paguei este mês</h2><small>Marque o que já foi pago.</small>${
       L.map(([t, n, v], i) => {
         const e = pagos.find((p) => p.v.tipo == t && p.v.nome == n);
-        return `<label class="r"><span>${esc(n)}<br><small>${t} · ${R(v)}</small></span><input type="checkbox" data-c="pago" data-t="${t}" data-n="${esc(n)}" data-v="${v}" ${e ? "checked" : ""} data-id="${e ? esc(e.id) : ""}"></label>`;
+        return `<label class="r"><span>${esc(n)}<br><small>${t == "extra" ? "outro fixo" : t} · ${R(v)}</small></span><input type="checkbox" data-c="pago" data-t="${t}" data-n="${esc(n)}" data-v="${v}" ${e ? "checked" : ""} data-id="${e ? esc(e.id) : ""}"></label>`;
       }).join("") || "<p>Sem assinaturas, dívidas ou fixos cadastrados.</p>"
     }<button data-a="fecha" class="p mt" style="width:100%">Pronto</button>`,
   );
@@ -3735,7 +3747,7 @@ function V_dinheiro() {
     ...(Pz.disp > 0 || Pz.gasto > 0 ? [{ l: "Passagem" + sfx(Pz), plan: Pz.disp, real: Pz.gasto, over: 1 }] : []),
     { l: "Assinaturas", plan: r.ass, real: pg("assinatura") },
     { l: "Dívidas", plan: r.div, real: pg("divida") },
-    { l: "Fixos", plan: sumFix(r), real: pg("fixo") },
+    { l: "Fixos", plan: sumFix(r), real: pg("fixo") + pg("extra") },
   ];
   const ap = MET.map(([k, nm, rk]) => ({
     l: nm,
@@ -3744,14 +3756,15 @@ function V_dinheiro() {
   }));
   const tem = ev.some((e) => ["gasto", "entrada", "aporte", "pagou"].includes(e.tipo));
   const compM = Mz.gasto,
-    pagT = pg("assinatura") + pg("divida") + pg("fixo"),
+    pagT = pg("assinatura") + pg("divida") + pg("fixo") + pg("extra"),
     lazT = Lz.D.gasto + Lz.T.gasto + Lz.J.gasto,
     apT = ap.reduce((s, x) => s + x.real, 0),
-    sobra = entr - compM - pagT - lazT - apT;
+    sobra = entr - compM - pagT - lazT - apT - Math.max(0, -Pz.rest);
   const rr = [
       { l: "Mercado", v: compM, cor: "var(--k1)" },
       { l: "Contas pagas", v: pagT, cor: "var(--k3)" },
       { l: "Lazer", v: lazT, cor: "var(--k4)" },
+      { l: "Passagem a mais", v: Math.max(0, -Pz.rest), cor: "var(--k6)" },
       { l: "Aportes", v: apT, cor: "var(--k2)" },
     ],
     cr = [
@@ -3759,6 +3772,7 @@ function V_dinheiro() {
       { l: "Mercado", v: compM, cor: "var(--k3)" },
       { l: "Contas pagas", v: pagT, cor: "var(--k6)" },
       { l: "Lazer", v: lazT, cor: "var(--k4)" },
+      { l: "Passagem a mais", v: Math.max(0, -Pz.rest), cor: "var(--k3)" },
       { l: "Aportes", v: apT, cor: "var(--k2)" },
       { l: "Sobra", v: Math.max(0, sobra), cor: "var(--k4)", fim: 1 },
     ];
