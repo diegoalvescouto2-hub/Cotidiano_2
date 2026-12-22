@@ -2831,7 +2831,7 @@ ${V_saldoini(X, mes, Lz, Pz)}
 ${cartao}
 ${V_parcelas()}
 ${V_caixas()}
-<div class="c" id="d-lanc"><h2>Últimos lançamentos</h2>${
+${V_semPgto()}<div class="c" id="d-lanc"><h2>Últimos lançamentos</h2>${
     (TODOS ? ult : ult.slice(0, 3))
       .map((e) => {
         const [a, b, v] = desc(e);
@@ -3002,7 +3002,11 @@ function cxAcao(a, id) {
   } else if (a == "cxpgto") {
     const p = cxLido();
     fecha();
-    cxGrava([["pgto", { ...CXREF, ...p }]]);
+    const { data, ...c } = CXREF;
+    cxGrava([["pgto", { ...c, ...p }, data]]); /* a fatura sai da data da compra */
+  } else if (a == "cxdepois") {
+    const e = ST.eventos.find((e) => e.id == id);
+    if (e) cxPergunta(e.id, e.v.total, e.d);
   } else if (a == "cxliga") {
     const liga = cxLer().liga,
       sug = cxSugestoes();
@@ -3162,13 +3166,25 @@ function cxLido() {
   const forma = $("#pf").value;
   return { forma, cx: $("#pc").value, ...(forma == "credito" ? { card: $("#pk").value, parcelas: Math.min(48, Math.max(1, Math.floor(+$("#pn").value) || 1)) } : {}) };
 }
-function cxPergunta(ref, valor) {
+function cxPergunta(ref, valor, data) {
   if (!(valor > 0) || !cxLer().caixas.length) return;
-  CXREF = { ref, valor };
+  CXREF = { ref, valor, data };
   sheet(`<h2>Como pagou ${R(valor)}?</h2>${cxPagto()}<button class="p mt" data-a="cxpgto">Salvar</button><button class="mt" data-a="fecha">Pular</button>`);
   cxSugere("Mercado");
 }
 let CXREF = null;
+/* compras dos últimos 60 dias sem forma de pagamento (quem tocou em "Pular") */
+function V_semPgto() {
+  if (!cxLer().caixas.length) return "";
+  const A = ativos(ST.eventos),
+    pagos = new Set(A.filter((e) => e.tipo == "pgto").map((e) => e.v.ref)),
+    l = A.filter((e) => e.tipo == "compra" && e.v.total > 0 && !pagos.has(e.id) && Date.parse(dia()) - Date.parse(e.d) <= 60 * 864e5)
+      .sort((a, b) => (a.d + a.t < b.d + b.t ? 1 : -1))
+      .slice(0, 3);
+  return l.length
+    ? `<div class="c" id="d-sempg"><h2>Compras sem pagamento informado</h2>${l.map((e) => `<div class="r"><span>Mercado ${br(e.d)}<br><small>${R(e.v.total)}</small></span><button data-a="cxdepois" data-v="${esc(e.id)}">Como paguei</button></div>`).join("")}</div>`
+    : "";
+}
 /* faturas em aberto, uma por cartão e vencimento */
 function cxFaturas() {
   const { faturas, cartoes } = cxLer(),
