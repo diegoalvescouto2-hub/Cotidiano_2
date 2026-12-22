@@ -1397,8 +1397,8 @@ function limiteLazer(X) {
   const r = orc(X);
   return { D: r.ld + r.merD, T: r.lt + r.merT, J: r.ldt };
 }
-/* categorias de "Gastei" que NÃO são lazer: Passagem (tem bolso próprio) e Mercado (gasto de mercado fora do planejado) */
-const fora_lazer = (c) => c == "Passagem" || c == "Mercado";
+/* categorias de "Gastei" que NÃO são lazer: Passagem (tem bolso próprio), Mercado (gasto de mercado fora do planejado) e Outros (só conta no gasto do mês) */
+const fora_lazer = (c) => c == "Passagem" || c == "Mercado" || c == "Outros";
 /* Mercado do mês: compras registradas + gastos "Mercado" (fora do planejado) contra o orçamento mensal de mercado */
 function mercadoMes(X, evs, mes) {
   const A = ativos(evs).filter((e) => mesDe(e.d) == mes),
@@ -1447,7 +1447,7 @@ function saldos(X, evs, mes, ini) {
     if ((e.tipo == "dist" || e.tipo == "aporte") && v.itens) for (const k in SALDO_ITEM) soma(k, mesDe(e.d), "lim", v.itens[SALDO_ITEM[k]]);
     else if (e.tipo == "lazerprev" && o[v.quem]) soma(v.quem, mesDe(e.d), "aj", v.valor);
     else if (e.tipo == "gasto") {
-      const k = v.categoria == "Passagem" ? "P" : v.categoria != "Mercado" && v.quem != "P" && o[v.quem] ? v.quem : null;
+      const k = v.categoria == "Passagem" ? "P" : !fora_lazer(v.categoria) && v.quem != "P" && o[v.quem] ? v.quem : null;
       if (k) for (const [m, x] of descontos(e, cards)) soma(k, m, "gasto", x);
     }
   }
@@ -2788,7 +2788,7 @@ function V_dinheiro() {
   const doMes = A().filter((e) => mesDe(e.d) == mes),
     soma = (t) => doMes.filter((e) => e.tipo == t).reduce((s, e) => s + n0(e.v.valor), 0),
     entrou = soma("entrada"),
-    gastou = Mz.gasto + soma("pagou") + La.D.gasto + La.T.gasto + La.J.gasto + Math.max(0, -Pa.rest),
+    gastou = Mz.gasto + soma("pagou") + La.D.gasto + La.T.gasto + La.J.gasto + doMes.filter((e) => e.tipo == "gasto" && e.v.categoria == "Outros").reduce((s, e) => s + n0(e.v.valor), 0) + Math.max(0, -Pa.rest),
     guardou = soma("aporte"),
     falta = [
       ...X.orc.ass.map((x) => ["assinatura", x[0], assM(x)]),
@@ -2881,6 +2881,7 @@ function gsalva() {
     const m = mercadoMes(XX(), ST.eventos, mesDe(dia()));
     return festa(m.rest >= 0 ? `Anotado. Ainda resta ${R0(m.rest)} no mercado do mês` : `Anotado. O mercado passou ${R0(-m.rest)} do previsto`);
   }
+  if (cat == "Outros") return festa("Anotado em Outros. Não desconta do lazer");
   const pz = cat == "Passagem",
     z = pz ? passagemMes(XX(), ST.eventos, mesDe(dia())) : lazerMes(XX(), ST.eventos, mesDe(dia()))[q],
     r = z.rest;
@@ -4725,12 +4726,14 @@ function V_dinheiro() {
   const compM = Mz.gasto,
     pagT = pg("assinatura") + pg("divida") + pg("fixo") + pg("extra"),
     lazT = Lz.D.gasto + Lz.T.gasto + Lz.J.gasto,
+    outT = noMes.filter((e) => e.tipo == "gasto" && e.v.categoria == "Outros").reduce((s, e) => s + n0(e.v.valor), 0),
     apT = ap.reduce((s, x) => s + x.real, 0),
-    sobra = entr - compM - pagT - lazT - apT - Math.max(0, -Pz.rest);
+    sobra = entr - compM - pagT - lazT - outT - apT - Math.max(0, -Pz.rest);
   const rr = [
       { l: "Mercado", v: compM, cor: "var(--k1)" },
       { l: "Contas pagas", v: pagT, cor: "var(--k3)" },
       { l: "Lazer", v: lazT, cor: "var(--k4)" },
+      { l: "Outros", v: outT, cor: "var(--k5)" },
       { l: "Passagem a mais", v: Math.max(0, -Pz.rest), cor: "var(--k6)" },
       { l: "Aportes", v: apT, cor: "var(--k2)" },
     ],
@@ -4739,6 +4742,7 @@ function V_dinheiro() {
       { l: "Mercado", v: compM, cor: "var(--k3)" },
       { l: "Contas pagas", v: pagT, cor: "var(--k6)" },
       { l: "Lazer", v: lazT, cor: "var(--k4)" },
+      { l: "Outros", v: outT, cor: "var(--k5)" },
       { l: "Passagem a mais", v: Math.max(0, -Pz.rest), cor: "var(--k3)" },
       { l: "Aportes", v: apT, cor: "var(--k2)" },
       { l: "Sobra", v: Math.max(0, sobra), cor: "var(--k4)", fim: 1 },
