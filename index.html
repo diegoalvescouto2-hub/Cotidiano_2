@@ -950,7 +950,56 @@ const outroX = (X, perfil) => ({
   log: logPeso(X.snap, [], perfil),
   menu: X.menus[perfil],
 });
+/* caixinhas e cartões: o último evento de cada id vale */
+/* parcelas de uma compra: depois do fechamento vai para a fatura seguinte; centavos que sobram entram na 1ª */
+function parcelas(d, valor, n, card) {
+  const [a, m, dia] = d.split("-").map(Number),
+    ult = (y, mm) => new Date(Date.UTC(y, mm + 1, 0)).getUTCDate(),
+    pula = (dia > Math.min(card.fech, ult(a, m - 1)) ? 1 : 0) + (card.venc > card.fech ? 0 : 1),
+    tot = Math.round(valor * 100),
+    base = Math.floor(tot / n);
+  return Array.from({ length: n }, (_, i) => {
+    const mm = m - 1 + pula + i,
+      y = a + Math.floor(mm / 12),
+      r = mm % 12;
+    return { venc: `${y}-${String(r + 1).padStart(2, "0")}-${String(Math.min(card.venc, ult(y, r))).padStart(2, "0")}`, valor: (base + (i ? 0 : tot - base * n)) / 100 };
+  });
+}
+function caixas(evs) {
+  const c = new Map(), k = new Map(), s = {}, liga = {}, cred = [], pagas = new Set(), ok = new Set(ativos(evs).map((e) => e.id));
+  for (const e of ativos(evs).sort(porT)) {
+    const v = e.v;
+    if (e.tipo == "caixa") c.set(v.cx, v);
+    else if (e.tipo == "cartaocad") k.set(v.card, v);
+    else if (e.tipo == "cxsaldo") s[v.cx] = n0(v.valor);
+    else if ((e.tipo == "gasto" || (e.tipo == "pgto" && ok.has(v.ref))) && v.cx) {
+      if (v.forma == "debito") s[v.cx] = (s[v.cx] || 0) - n0(v.valor);
+      else cred.push(e);
+    } else if (e.tipo == "pagfat")
+      for (const i of v.itens) {
+        s[i.cx] = (s[i.cx] || 0) - n0(i.valor);
+        pagas.add(i.ref + "|" + i.venc);
+      }
+    else if (e.tipo == "rend") s[v.cx] = (s[v.cx] || 0) + n0(v.valor);
+    else if (e.tipo == "transf") {
+      s[v.de] = (s[v.de] || 0) - n0(v.valor);
+      s[v.para] = (s[v.para] || 0) + n0(v.valor);
+    } else if (e.tipo == "cxliga") liga[v.item] = v.cx;
+    else if (e.tipo == "dist" || (e.tipo == "aporte" && v.cx)) s[v.cx] = (s[v.cx] || 0) + n0(v.valor);
+    else if (e.tipo == "aporte") {
+      /* "Guardei" sem caixinha vai para a primeira ligada à meta, só depois da ligação */
+      const x = [...c.values()].find((x) => !x.arq && x.meta == v.meta && e.t > x.ligT);
+      if (x) s[x.cx] = (s[x.cx] || 0) + n0(v.valor);
+    }
+  }
+  const faturas = cred.flatMap((e) => (k.has(e.v.card) ? parcelas(e.d, n0(e.v.valor), e.v.parcelas || 1, k.get(e.v.card)).map((p) => ({ ...p, card: e.v.card, cx: e.v.cx, ref: e.id })) : [])).filter((p) => !pagas.has(p.ref + "|" + p.venc)),
+    comp = {};
+  for (const p of faturas) comp[p.cx] = (comp[p.cx] || 0) + Math.round(p.valor * 100);
+  return { faturas, caixas: [...c.values()].filter((x) => !x.arq).map((x) => ({ ...x, saldo: Math.round((s[x.cx] || 0) * 100) / 100, mov: x.cx in s, comp: (comp[x.cx] || 0) / 100 })), cartoes: [...k.values()].filter((x) => !x.arq), ids: new Set([...c.keys(), ...k.keys()]), liga };
+}
 function saldoMeta(X, evs, k) {
+  const l = caixas(evs).caixas.filter((c) => c.meta == k);
+  if (l.length) return l.reduce((s, c) => s + c.saldo, 0);
   const t0 = X.snap.t || "",
     pv = n0(X.orc.meta[k]?.[0]);
   return (
@@ -1621,6 +1670,8 @@ const CORE_API = {
   buildX,
   outroX,
   saldoMeta,
+  caixas,
+  parcelas,
   itensComidos,
   totaisNutr,
   diasRegistrados,
@@ -1957,7 +2008,7 @@ function V_hoje() {
   const meals = MEALS.filter(
     (m) => (X.menus[perfil] || X.menu).some((x) => x[2] == m) || X.menu.some((x) => x[2] == m),
   );
-  return `<header class="hero"><h1>Hoje · ${br(d)}</h1><div class="aneis">${anel("Calorias", s.kcal, G.day, "kcal", "var(--peach)")}${anel("Proteína", s.prot, G.prot, "g", "var(--yellow)")}</div><p class="frase">${esc(frase(G, s, tem))}</p><small>${seq.atual ? `Sequência: ${seq.atual} ${seq.atual > 1 ? "dias" : "dia"}${seq.folga ? " · folga da semana usada" : ""}` : "Uma refeição de cada vez."}</small></header>
+  return `${cxAviso()}<header class="hero"><h1>Hoje · ${br(d)}</h1><div class="aneis">${anel("Calorias", s.kcal, G.day, "kcal", "var(--peach)")}${anel("Proteína", s.prot, G.prot, "g", "var(--yellow)")}</div><p class="frase">${esc(frase(G, s, tem))}</p><small>${seq.atual ? `Sequência: ${seq.atual} ${seq.atual > 1 ? "dias" : "dia"}${seq.folga ? " · folga da semana usada" : ""}` : "Uma refeição de cada vez."}</small></header>
 ${dd > 5 ? `<div class="bk2" role="status">Faz ${dd} dias desde a última exportação. <button data-a="exportar" style="min-height:36px;padding:2px 10px">Exportar</button></div>` : ""}
 ${
   dow(d) == 0
@@ -2275,6 +2326,7 @@ function fin() {
   save();
   festa("Compras concluídas");
   if (total > 0 && total <= (mercado(X).total * (X.days || 7)) / 30) confete();
+  cxPergunta(e.id, total);
 }
 /* ---------- HISTÓRICO DE PREÇOS ---------- */
 const hData = (d) => d.split("-").reverse().join("/"),
@@ -2563,7 +2615,7 @@ function V_dinheiro() {
     mostraM = Mz.orc > 0 || Mz.gasto > 0,
     mesN = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"][+mes.slice(5) - 1],
     ult = A()
-      .filter((e) => ["gasto", "entrada", "aporte", "pagou", "lazerprev"].includes(e.tipo))
+      .filter((e) => ["gasto", "entrada", "aporte", "pagou", "lazerprev", "dist", "pagfat", "rend", "transf"].includes(e.tipo))
       .reverse();
   const eu = solo() || perfil == 0 ? "D" : "T",
     outro = eu == "D" ? "T" : "D",
@@ -2601,7 +2653,15 @@ function V_dinheiro() {
     livre = caixa - falta,
     sg = (v) => (Math.round(v) < 0 ? "−" : "") + R0(Math.abs(v));
   const desc = (e) =>
-    e.tipo == "gasto"
+    e.tipo == "rend"
+      ? [n0(e.v.valor) < 0 ? "Ajuste de saldo" : "Rendimento", cxNome(e.v.cx), n0(e.v.valor)]
+      : e.tipo == "transf"
+      ? ["Transferência", cxNome(e.v.de) + " para " + cxNome(e.v.para), n0(e.v.valor)]
+      : e.tipo == "pagfat"
+      ? ["Fatura paga", br(e.v.venc), -n0(e.v.total)]
+      : e.tipo == "dist"
+      ? ["Caixinha", cxLer().caixas.find((c) => c.cx == e.v.cx)?.nome || "", n0(e.v.valor)]
+      : e.tipo == "gasto"
       ? [`${QN[e.v.quem] || ""} gastou`, e.v.descricao || e.v.categoria, -e.v.valor]
       : e.tipo == "lazerprev"
         ? [e.v.quem == "P" ? "Passagem · acumulado" : `${QN[e.v.quem] || ""} · lazer acumulado`, "ajuste", e.v.valor]
@@ -2614,6 +2674,7 @@ function V_dinheiro() {
 <div class="chips" role="group" aria-label="Ir para">${[["d-orc", "Mês"], ["d-lanc", "Lançamentos"], ["sec-ana", "Análise"], ["sec-plan", "Planejar"]].map(([v, t]) => `<button data-a="ir" data-v="${v}">${t}</button>`).join("")}</div>
 <div class="g2 big4"><button class="p" data-a="gastei">+ Gastei</button><button data-a="entrou">+ Entrou</button><button data-a="guardei">+ Guardei</button><button data-a="paguei">Paguei</button></div>
 ${cartao}
+${V_caixas()}
 <div class="c" id="d-lanc"><h2>Últimos lançamentos</h2>${
     (TODOS ? ult : ult.slice(0, 3))
       .map((e) => {
@@ -2636,8 +2697,10 @@ function abreGastei() {
 }
 function telaGastei() {
   sheet(
-    `<h2>Gastei</h2><div id="gq">${segQ(DQ)}</div><label>Valor (R$)<input id="gv" inputmode="decimal" autofocus></label><label>Descrição<input id="gd" maxlength="60" placeholder="ex.: cinema"></label><label>Categoria<select id="gc"><option>Lazer</option><option>Passagem</option><option>Mercado</option><option>Pessoal</option><option>Outros</option></select></label><button class="p mt" style="width:100%" data-a="gsalva">Salvar</button><button data-a="fecha" class="mt" style="width:100%">Cancelar</button>`,
+    `<h2>Gastei</h2><div id="gq">${segQ(DQ)}</div><label>Valor (R$)<input id="gv" inputmode="decimal" autofocus></label><label>Descrição<input id="gd" maxlength="60" placeholder="ex.: cinema"></label><label>Categoria<select id="gc"><option>Lazer</option><option>Passagem</option><option>Mercado</option><option>Pessoal</option><option>Outros</option></select></label>${cxPagto()}<button class="p mt" style="width:100%" data-a="gsalva">Salvar</button><button data-a="fecha" class="mt" style="width:100%">Cancelar</button>`,
   );
+  cxSugere($("#gc").value, DQ);
+  $("#gc").onchange = () => cxSugere($("#gc").value, DQ);
 }
 function gsalva() {
   const v = lerValor($("#gv").value);
@@ -2649,9 +2712,11 @@ function gsalva() {
     valor: v,
     descricao: $("#gd").value.trim().slice(0, 60),
     categoria: $("#gc").value,
+    ...cxLido(),
   });
   fecha();
   save();
+  render();
   if (cat == "Mercado") {
     const m = mercadoMes(XX(), ST.eventos, mesDe(dia()));
     return festa(m.rest >= 0 ? `Anotado. Ainda resta ${R0(m.rest)} no mercado do mês` : `Anotado. O mercado passou ${R0(-m.rest)} do previsto`);
@@ -2702,6 +2767,212 @@ function telaEntrou() {
     `<h2>Entrou dinheiro</h2>${solo() ? "" : `<div class="seg" role="group">${["D", "T"].map((k) => `<button data-a="quem2" data-v="${k}" class="${DQ == k ? "on" : ""}" aria-pressed="${DQ == k}">${esc(nomeP(k == "D" ? 0 : 1))}</button>`).join("")}</div>`}<label>Fonte<input id="ef" maxlength="40" placeholder="ex.: salário"></label><label>Valor (R$)<input id="ev" inputmode="decimal"></label><button class="p mt" style="width:100%" data-a="esalva">Salvar</button><button data-a="fecha" class="mt" style="width:100%">Cancelar</button>`,
   );
 }
+/* ---------- CAIXINHAS E CARTÕES ---------- */
+const cxLer = () => caixas(ST.eventos);
+function cxGrava(lista) {
+  for (const [tipo, v, d] of lista) ST.eventos.push(ev(perfil, tipo, v, d || dia()));
+  save();
+  render();
+}
+function V_caixas() {
+  const { caixas, cartoes } = cxLer(),
+    g = {};
+  for (const c of caixas) (g[c.banco + " · " + c.dono] ||= []).push(c);
+  const soma = (l) => R(l.reduce((s, c) => s + c.saldo, 0)),
+    tres = (l) => { const s = l.reduce((t, c) => t + c.saldo, 0), k = l.reduce((t, c) => t + c.comp, 0); return `Guardado ${R(s)}, comprometido ${R(k)}, livre ${R(s - k)}`; },
+    bt = (a, v, nome, det) => `<button data-a="${a}" data-v="${esc(v)}" style="width:100%;display:flex;justify-content:space-between;gap:8px;margin-top:6px"><span>${esc(nome)}</span><b>${det}</b></button>`;
+  return `${V_faturas()}<div class="c" id="d-cx"><h2>Caixinhas</h2>${caixas.length ? `<small>${tres(caixas)}</small>` : "<small>Crie uma caixinha ou importe seu arquivo.</small>"}${Object.entries(g)
+    .map(([t, l]) => `<details class="oi" data-ab="cx${esc(t)}"${ABERTO["cx" + t] ? " open" : ""}><summary><span class="ol"><span>${esc(t)}</span><b>${soma(l)}</b></span></summary><div class="od"><small>${tres(l)}</small>${l.map((c) => bt("cxed", c.cx, c.nome, R(c.saldo - c.comp) + " livre</b><br><small>guardado " + R(c.saldo) + ", comprometido " + R(c.comp) + "</small><b>" + (c.meta && XX().alvos?.[c.meta] ? "meta " + R(XX().alvos[c.meta]) : ""))).join("")}</div></details>`)
+    .join("")}${cartoes.map((k) => bt("cxcard", k.card, "Cartão " + k.nome, `fecha ${k.fech}, vence ${k.venc}`)).join("")}<div class="g2 mt"><button data-a="cxed" data-v="">+ Caixinha</button><button data-a="cxcard" data-v="">+ Cartão</button></div>${caixas.length > 1 ? '<button data-a="cxtr" class="mt" style="width:100%">Transferir entre caixinhas</button>' : ""}<button data-a="cximp" class="mt" style="width:100%">Importar caixinhas</button></div>`;
+}
+const cxCampo = (id, rot, val, extra = "") => `<label>${rot}<input id="${id}" value="${esc(val)}" ${extra}></label>`;
+let CXID = "";
+function cxAcao(a, id) {
+  if (a == "cxed") {
+    CXID = id;
+    const c = cxLer().caixas.find((x) => x.cx == id) || { nome: "", banco: "", dono: "casal", saldo: 0 },
+      donos = [...new Set([...(solo() ? [nomeP(0)] : [nomeP(0), nomeP(1)]), "casal", c.dono])];
+    sheet(`<h2>${id ? "Caixinha" : "Nova caixinha"}</h2>${cxCampo("cxn", "Nome", c.nome, 'maxlength="40"')}${cxCampo("cxb", "Banco", c.banco, 'maxlength="30"')}<label>Dono<select id="cxd">${donos.map((n) => `<option${n == c.dono ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label><label>Meta do Planejar<select id="cxm"><option value="">Nenhuma (só depósito)</option>${MET.map(([k, n]) => `<option value="${k}"${k == c.meta ? " selected" : ""}>${n}</option>`).join("")}</select></label><small>Ao ligar, o saldo digitado vale como saldo da meta. Sem saldo, herda o da meta.</small>${cxCampo("cxs", "Saldo real no banco (R$)", c.saldo || "", 'inputmode="decimal"')}<button class="p mt" data-a="cxsalva">Salvar</button>${id ? '<small>A diferença para o saldo atual entra como rendimento, não como renda do orçamento.</small>' : ""}${id ? '<button class="mt" data-a="cxarq">Arquivar</button>' : ""}`);
+  } else if (a == "cxsalva" || a == "cxarq") {
+    const v = { cx: CXID || newId(), nome: $("#cxn").value.trim(), banco: $("#cxb").value.trim(), dono: $("#cxd").value, arq: a == "cxarq", meta: $("#cxm").value },
+      t = $("#cxs").value.trim(),
+      s = +(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t),
+      ant = cxLer().caixas.find((x) => x.cx == v.cx);
+    if (!v.nome) return $("#cxn").focus();
+    if (!Number.isFinite(s)) return $("#cxs").focus();
+    let val = s != (ant ? ant.saldo : 0) ? s : null;
+    if (v.meta) {
+      const nova = v.meta != ant?.meta;
+      v.ligT = nova ? agoraISO() : ant.ligT;
+      if (nova && val === null) val = s || (cxLer().caixas.some((x) => x.meta == v.meta) ? 0 : saldoMeta(XX(), ST.eventos, v.meta));
+    }
+    fecha();
+    cxGrava([["caixa", v], ...(val === null ? [] : [ant?.mov && v.meta == (ant.meta || "") ? ["rend", { cx: v.cx, valor: Math.round((val - ant.saldo) * 100) / 100 }] : ["cxsaldo", { cx: v.cx, valor: val }]])]);
+  } else if (a == "cxdiv") {
+    const l = cxLer().caixas,
+      v = l.map((c) => [c, lerValor($("#dv-" + c.cx).value || "0") || 0]).filter((x) => x[1] > 0);
+    if (v.reduce((s, x) => s + x[1], 0) > DIV.valor + 0.01) return festa("A divisão passa do valor que entrou");
+    fecha();
+    cxGrava(v.map(([c, n]) => (c.meta ? ["aporte", { meta: c.meta, cx: c.cx, valor: n, quem: DIV.quem }] : ["dist", { cx: c.cx, valor: n }])));
+    festa("Salário dividido");
+  } else if (a == "cxtr") {
+    const op = cxLer().caixas.map((c) => `<option value="${esc(c.cx)}">${esc(c.nome + " · " + c.banco)} (${R(c.saldo)})</option>`).join("");
+    sheet(`<h2>Transferir</h2><label>De<select id="td">${op}</select></label><label>Para<select id="tp">${op}</select></label>${cxCampo("tv", "Valor (R$)", "", 'inputmode="decimal"')}<button class="p mt" data-a="cxtrsalva">Transferir</button><button class="mt" data-a="fecha">Cancelar</button>`);
+    $("#tp").selectedIndex = 1;
+  } else if (a == "cxtrsalva") {
+    const de = $("#td").value,
+      para = $("#tp").value,
+      valor = lerValor($("#tv").value);
+    if (de == para) return $("#tp").focus();
+    if (!(valor > 0) || valor > cxLer().caixas.find((c) => c.cx == de).saldo) return $("#tv").focus();
+    fecha();
+    cxGrava([["transf", { de, para, valor }]]);
+    festa("Transferido");
+  } else if (a == "cxpaga") {
+    const f = cxFaturas().find((f) => f.venc + "|" + f.card == id);
+    if (!f) return;
+    cxGrava([["pagfat", { card: f.card, venc: f.venc, total: f.total, itens: f.itens.map(({ cx, valor, ref, venc }) => ({ cx, valor, ref, venc })) }]]);
+    festa("Fatura paga. Para desfazer, veja os Lançamentos");
+  } else if (a == "cxpgto") {
+    const p = cxLido();
+    fecha();
+    cxGrava([["pgto", { ...CXREF, ...p }]]);
+  } else if (a == "cxliga") {
+    const liga = cxLer().liga,
+      sug = cxSugestoes();
+    const l = [...document.querySelectorAll("[data-item]")].filter((s) => s.value != (liga[s.dataset.item] ?? sug[s.dataset.item] ?? "")).map((s) => ["cxliga", { item: s.dataset.item, cx: s.value }]);
+    cxGrava(l);
+    cxDividir(DIV.valor, DIV.quem);
+  } else if (a == "cxcard") {
+    CXID = id;
+    const k = cxLer().cartoes.find((x) => x.card == id) || { nome: "", fech: 11, venc: 18 };
+    sheet(`<h2>Cartão de crédito</h2>${cxCampo("ccn", "Nome", k.nome, 'maxlength="30"')}${cxCampo("ccf", "Dia do fechamento", k.fech, 'inputmode="numeric"')}${cxCampo("ccv", "Dia do vencimento", k.venc, 'inputmode="numeric"')}<button class="p mt" data-a="cxcsalva">Salvar</button>`);
+  } else if (a == "cxcsalva") {
+    const v = { card: CXID || newId(), nome: $("#ccn").value.trim(), fech: +$("#ccf").value, venc: +$("#ccv").value },
+      ok = (n) => Number.isInteger(n) && n >= 1 && n <= 31;
+    if (!v.nome) return $("#ccn").focus();
+    if (!ok(v.fech) || !ok(v.venc)) return $(ok(v.fech) ? "#ccv" : "#ccf").focus();
+    fecha();
+    cxGrava([["cartaocad", v]]);
+  } else if (a == "cximp") {
+    const i = document.createElement("input");
+    i.type = "file";
+    i.accept = ".json,application/json";
+    i.onchange = async () => {
+      try {
+        const j = JSON.parse(await i.files[0].text()),
+          ja = cxLer().ids;
+        if (!Array.isArray(j.caixinhas)) throw 0;
+        const l = [...j.caixinhas.filter((c) => !ja.has(c.cx)).map((c) => ["caixa", c]), ...(j.cartoes || []).filter((c) => !ja.has(c.card)).map((c) => ["cartaocad", c])];
+        cxGrava(l);
+        festa(l.length ? `${l.length} itens importados` : "Tudo já estava importado");
+      } catch {
+        festa("Esse arquivo não é de caixinhas");
+      }
+    };
+    i.click();
+  }
+}
+const cxItens = () => {
+  const d = nomeP(0),
+    t = solo() ? "" : nomeP(1);
+  return [["merT", "Mérito " + t], ["merD", "Mérito " + d], ["res", "Reserva de emergência"], ["sau", "Saúde"], ["ass", "Assinaturas"], ["div", "Dívidas"], ["merc", "Mercado"], ["ext", "Extras"], ...Object.entries(FIXL), ["imp", "Imprevistos"], ["eduT", "Educação " + t], ["eduD", "Educação " + d], ["viag", "Viagem"], ["casam", "Casamento"], ["ncasa", "Casa nova"], ["oport", "Oportunidades"], ["apoio", "Apoio a objetivos"], ["apos", "Aposentadoria"], ["ldt", "Lazer casal"], ["ld", "Lazer " + d], ["lt", "Lazer " + t]];
+};
+/* sem escolha salva, liga pelo nome igual */
+function cxSugestoes() {
+  const l = cxLer().caixas,
+    r = {};
+  for (const [k, n] of cxItens()) {
+    const nome = (k == "roupas" ? "Roupa" : n).toLowerCase(),
+      c = l.find((c) => c.nome.toLowerCase() == nome);
+    if (c) r[k] = c.cx;
+  }
+  return r;
+}
+let DIV = { valor: 0, quem: "D" };
+function cxDividir(valor, quem) {
+  DIV = { valor, quem };
+  const { caixas: l, liga } = cxLer(),
+    o = orc(XX()),
+    f = o.E > 0 ? valor / o.E : 0,
+    sug = cxSugestoes(),
+    lig = { ...sug, ...liga },
+    q = {},
+    ag = l.find((c) => c.nome.toLowerCase() == "aguardando");
+  for (const [k] of cxItens()) {
+    const c = l.find((c) => c.cx == lig[k]);
+    if (c && c != ag) q[c.cx] = (q[c.cx] || 0) + Math.max(0, Math.floor(n0(o[k]) * f * 100) / 100);
+  }
+  if (ag) q[ag.cx] = Math.max(0, Math.round((valor - Object.values(q).reduce((s, x) => s + x, 0)) * 100) / 100);
+  sheet(
+    `<h2>Dividir ${R(valor)}</h2><small>Sugestão proporcional ao Planejar. O que for para meta já conta como “Guardei”.${ag ? "" : " Sem caixinha “Aguardando”, a sobra fica fora."}</small>${l.map((c) => cxCampo("dv-" + c.cx, esc(c.nome + " · " + c.banco), q[c.cx] ? q[c.cx].toFixed(2).replace(".", ",") : "", 'inputmode="decimal"')).join("")}<details class="oi"><summary>Ligar itens do Planejar</summary>${cxItens()
+      .filter(([k]) => n0(o[k]) > 0)
+      .map(([k, n]) => `<label>${esc(n)}<select data-item="${k}"><option value="">Aguardando</option>${l.map((c) => `<option value="${esc(c.cx)}"${lig[k] == c.cx ? " selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></label>`)
+      .join("")}<button class="mt" data-a="cxliga">Salvar ligações e recalcular</button></details><button class="p mt" data-a="cxdiv">Confirmar divisão</button><button class="mt" data-a="fecha">Agora não</button>`,
+  );
+}
+/* campos de pagamento (Gastei e compra do mercado); sem caixinhas, nada muda */
+function cxPagto() {
+  const { caixas: l, cartoes: k } = cxLer();
+  if (!l.length) return "";
+  return `<label>Forma<select id="pf">${k.length ? '<option value="credito">Crédito</option>' : ""}<option value="debito">Débito</option></select></label>${k.length ? `<div id="pcred"><label>Cartão<select id="pk">${k.map((x) => `<option value="${esc(x.card)}">${esc(x.nome)}</option>`).join("")}</select></label>${cxCampo("pn", "Parcelas", 1, 'inputmode="numeric"')}</div>` : ""}<label>Caixinha<select id="pc">${l.map((c) => `<option value="${esc(c.cx)}">${esc(c.nome + " · " + c.banco)}</option>`).join("")}</select></label>`;
+}
+function cxSugere(cat, q) {
+  if (!$("#pc")) return;
+  const nome = cat == "Lazer" ? (q == "J" ? "Lazer casal" : "Lazer " + nomeP(q == "D" ? 0 : 1)) : cat == "Mercado" ? "Mercado" : "Outros",
+    c = cxLer().caixas.find((c) => c.nome.toLowerCase() == nome.toLowerCase());
+  if (c) $("#pc").value = c.cx;
+  if ($("#pcred")) $("#pf").onchange = () => ($("#pcred").hidden = $("#pf").value != "credito");
+}
+function cxLido() {
+  if (!$("#pc")) return {};
+  const forma = $("#pf").value;
+  return { forma, cx: $("#pc").value, ...(forma == "credito" ? { card: $("#pk").value, parcelas: Math.min(48, Math.max(1, Math.floor(+$("#pn").value) || 1)) } : {}) };
+}
+function cxPergunta(ref, valor) {
+  if (!(valor > 0) || !cxLer().caixas.length) return;
+  CXREF = { ref, valor };
+  sheet(`<h2>Como pagou ${R(valor)}?</h2>${cxPagto()}<button class="p mt" data-a="cxpgto">Salvar</button><button class="mt" data-a="fecha">Pular</button>`);
+  cxSugere("Mercado");
+}
+let CXREF = null;
+/* faturas em aberto, uma por cartão e vencimento */
+function cxFaturas() {
+  const { faturas, cartoes } = cxLer(),
+    m = {};
+  for (const p of faturas) (m[p.venc + "|" + p.card] ||= { venc: p.venc, card: p.card, itens: [] }).itens.push(p);
+  return Object.values(m)
+    .sort((a, b) => (a.venc < b.venc ? -1 : 1))
+    .map((f) => ({ ...f, nome: cartoes.find((k) => k.card == f.card)?.nome || "", total: f.itens.reduce((s, p) => s + Math.round(p.valor * 100), 0) / 100, dias: Math.round((Date.parse(f.venc) - Date.parse(dia())) / 864e5) }));
+}
+const cxPrazo = (d) => (d < 0 ? `venceu há ${-d} dia(s)` : d == 0 ? "vence hoje" : `vence em ${d} dia(s)`);
+function cxAviso() {
+  return cxFaturas()
+    .filter((f) => f.dias <= 5)
+    .map((f) => `<div class="c" role="alert"><b class="negc">Fatura ${esc(f.nome)}: ${R(f.total)}, ${cxPrazo(f.dias)}</b></div>`)
+    .join("");
+}
+function V_faturas() {
+  const l = cxFaturas();
+  if (!l.length) return "";
+  const cx = cxLer().caixas;
+  return `${cxAviso()}<div class="c" id="d-fat"><h2>Faturas em aberto</h2>${l
+    .map((f) => {
+      const q = {},
+        b = {};
+      for (const p of f.itens) q[p.cx] = (q[p.cx] || 0) + Math.round(p.valor * 100);
+      for (const [id, n] of Object.entries(q)) {
+        const c = cx.find((c) => c.cx == id) || { nome: "Caixinha arquivada", banco: "", saldo: 0 };
+        (b[c.banco] ||= []).push([c, n / 100]);
+      }
+      const k = f.venc + "|" + f.card;
+      return `<details class="oi" data-ab="f${esc(k)}"${ABERTO["f" + k] ? " open" : ""}><summary><span class="ol"><span>${esc(f.nome)} ${br(f.venc)}</span><b>${R(f.total)}</b></span></summary><div class="od"><small>Retirar para pagar (${cxPrazo(f.dias)}):</small>${Object.entries(b)
+        .map(([banco, x]) => `<small><b>${esc(banco)}: ${R(x.reduce((s, y) => s + y[1], 0))}</b></small>${x.map(([c, n]) => `<div class="r"><span>${esc(c.nome)}${n > c.saldo ? `<br><small class="negc">guardado só ${R(c.saldo)}</small>` : ""}</span><b>${R(n)}</b></div>`).join("")}`)
+        .join("")}<button class="p mt" data-a="cxpaga" data-v="${esc(k)}">Paguei a fatura</button></div></details>`;
+    })
+    .join("")}</div>`;
+}
+const cxNome = (id) => cxLer().caixas.find((c) => c.cx == id)?.nome || "Caixinha arquivada";
 /* ---------- PDF de lançamentos (gerador próprio, offline) ---------- */
 function pdfLanc() {
   const L = A()
@@ -3207,6 +3478,7 @@ LST("click", (e) => {
     save();
   } else if (a == "fin") fin();
   else if (a == "gastei") abreGastei();
+  else if (a.startsWith("cx")) cxAcao(a, d.v);
   else if (a == "lzprev") abreLzPrev(d.v);
   else if (a == "pzprev") abrePzPrev();
   else if (a == "quem3") {
@@ -3228,6 +3500,7 @@ LST("click", (e) => {
     fecha();
     save();
     festa("Entrada anotada");
+    if (cxLer().caixas.length) cxDividir(v, DQ);
   } else if (a == "ir") {
     const el = document.getElementById(d.v);
     if (el) {
