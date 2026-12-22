@@ -4995,6 +4995,7 @@ const LIVE = {
       (r.E > 0
         ? `<b class="big">${R0(r.l4)}</b><small>sobra por mês · renda de ${R0(r.E)}</small>`
         : "<small>Cadastre o que entra no mês.</small>") +
+      (SOBRA0 != null && Math.round(SOBRA0) != Math.round(r.l4) ? `<p><small>Antes das edições: ${R0(SOBRA0)}</small></p>` : "") +
       (r.bad ? '<p class="al">Confira os percentuais: algum grupo passou de 100%.</p>' : "")
     );
   },
@@ -5013,6 +5014,17 @@ const atualiza = () =>!ON()?0:
     } catch (x) {}
   });
 /* ---------- CARDÁPIO ---------- */
+/* custo de cada cardápio no período de compras, já com a frequência de cada um */
+function custoPeriodo(X) {
+  const N = SN().names,
+    L = (solo() ? [0] : [0, 1]).map((i) => {
+      const fr = X.freq[i] ?? 1,
+        t = sum(X, X.menus[i]);
+      return { n: N[i], v: t.c * X.days * fr, sem: t.sem, fr };
+    }),
+    linha = (n, v, nota) => `<div class="r"><span>${n}${nota ? `<br><small>${nota}</small>` : ""}</span><b>${R(v)}</b></div>`;
+  return `<div class="c" id="custop"><h2>Custo em ${f(X.days)} dias</h2>${L.map((x) => linha(esc(x.n), x.v, [x.fr != 1 ? `frequência ${f(x.fr * 100)}%` : "", x.sem ? `${x.sem} sem preço (total incompleto)` : ""].filter(Boolean).join(" · "))).join("")}${L.length > 1 ? linha("<b>Os dois juntos</b>", L[0].v + L[1].v) : ""}</div>`;
+}
 function V_cardapio() {
   const X = XX(),
     m = MN(),
@@ -5020,7 +5032,7 @@ function V_cardapio() {
     G = goals(X),
     o = SN().names[1 - pf];
   return (
-    `<h2 class="sec">Cardápio</h2><div class="c"><b>${f(t.kcal)} kcal</b> por dia · ${f(t.prot, 1)} g de proteína · ${R0(t.c)}/dia${t.sem ? " · " + t.sem + " sem preço" : ""}<br><small>meta ${f(G.avg)} kcal</small></div>` +
+    `<h2 class="sec">Cardápio</h2>${custoPeriodo(X)}<div class="c"><b>${f(t.kcal)} kcal</b> por dia · ${f(t.prot, 1)} g de proteína · ${R0(t.c)}/dia${t.sem ? " · " + t.sem + " sem preço" : ""}<br><small>meta ${f(G.avg)} kcal</small></div>` +
     MEALS.map((me) => {
       const L = m.map((x, i) => [...x, i]).filter((x) => x[2] == me);
       return `<div class="c"><h2>${me}</h2>${L.map((x) => rowB("edit", x[3], esc(x[0]), f(x[1]) + " g")).join("") || "<small>Nada neste horário.</small>"}<button data-a="add" data-m="${me}" style="margin-top:8px">+ Alimento</button></div>`;
@@ -5377,54 +5389,73 @@ function V_perfil() {
   );
 }
 /* ---------- ORÇAMENTO ---------- */
+let SOBRA0 = null; /* sobra ao abrir, para mostrar o efeito das edições */
+/* valor que sai em cada passo e quanto resta depois dele */
+const passos = (r) => ({
+  ent: [r.E, r.E],
+  pct: [r.merT + r.merD + r.res + r.sau, r.l1],
+  fix: [r.obr, r.l2],
+  imp: [Math.max(0, r.imp), r.l3],
+  inv: [r.inv, r.l4],
+});
+LIVE.passo = (d) => {
+  const [v, resta] = passos(orc(XX()))[d.k];
+  return d.k == "ent" ? R0(v) : `sai ${R0(v)} · ${resta < 0 ? `<b class="al">falta ${R0(-resta)}</b>` : "resta " + R0(resta)}`;
+};
+LIVE.val = (d) => R0(orc(XX())[d.k] || 0);
+const vivo = (t, k) => `<div class="r"><span>${t}</span><b data-live="val" data-k="${k}">${LIVE.val({ k })}</b></div>`;
 function V_orc() {
   const s = SN(),
     o = s.orc,
     N = s.names,
+    r = orc(XX());
+  SOBRA0 = SOBRA0 ?? r.l4;
+  const passo = (k, t, b) => det(k, `${t}<br><small data-live="passo" data-k="${k}">${LIVE.passo({ k })}</small>`, b),
+    pct = (...ks) =>
+      `<div class="f">${PL.filter(([k]) => ks.includes(k) && !(solo() && k == "eduT"))
+        .map(([k, l]) => inp(k == "eduT" ? `Educação: parte de ${N[1]} (%)` : l, o.p[k], "op", `data-k="${k}"`))
+        .join("")}</div>`,
+    add = (a, t) => `<button data-a="${a}" data-i="-1" style="margin-top:8px">${t}</button>`,
     ent = (k) =>
       o.ent
         .map((x, i) => [...x, i])
         .filter((x) => x[0] == k)
         .map((x) => rowB("oent", x[3], esc(x[1]), R(x[2])))
-        .join("");
+        .join("") || "<small>Nenhuma.</small>";
   return (
-    `<div class="c"><h2>Planejar o orçamento</h2><div data-live="orc">${LIVE.orc()}</div></div>` +
-    det(
-      "ent",
-      "Entradas (renda)",
-      `<h2>${esc(N[0])}</h2>${ent("D") || "<small>Nenhuma.</small>"}${solo() ? "" : `<h2>${esc(N[1])}</h2>${ent("T") || "<small>Nenhuma.</small>"}`}<button data-a="oent" data-i="-1" style="margin-top:8px">+ Entrada</button>`,
-    ) +
-    det(
-      "pct",
-      "Percentuais e juros",
-      `<div class="f">${PL.filter(([k]) => !(solo() && k == "eduT")).map(([k, l]) => inp(k == "eduT" ? `Educação: parte de ${SN().names[1]} (%)` : l, o.p[k], "op", `data-k="${k}"`)).join("")}${inp("Juros ao mês (%)", o.juros, "oj")}</div><small>Riqueza = o que sobra de Educação e Objetivos. Casa nova, Aposentadoria e Lazer D/T também são o que sobra dos grupos.</small>`,
-    ) +
-    det(
+    `<div class="c"><h2>Caminho do dinheiro</h2><div data-live="orc">${LIVE.orc()}</div><small>Cada passo tira uma parte do que entrou. Toque para ver e editar.</small></div>` +
+    passo("ent", "1. Entra", `<h2>${esc(N[0])}</h2>${ent("D")}${solo() ? "" : `<h2>${esc(N[1])}</h2>${ent("T")}`}<br>${add("oent", "+ Entrada")}`) +
+    passo("pct", "2. Separa mérito, reserva e saúde", pct("merito", "reserva", "saude")) +
+    passo(
       "fix",
-      "Contas e gastos fixos",
-      `<div class="f">${Object.entries(FIXL)
+      "3. Paga o obrigatório",
+      `<h2>Contas e gastos fixos</h2><div class="f">${Object.entries(FIXL)
         .map(([k, l]) => inp(l, o.fix[k] ?? 0, "of", `data-k="${k}"`))
-        .join(
-          "",
-        )}</div><small>Mercado (calculado dos cardápios e da lista da casa): ${R0(mercado(XX()).total)} por mês.</small><h2>Outros gastos fixos</h2>${(o.extra || []).map((x, i) => rowB("oext", i, esc(x[0]), R(x[1]))).join("")}<button data-a="oext" data-i="-1" style="margin-top:8px">+ Gasto fixo</button>`,
+        .join("")}</div>${(o.extra || []).map((x, i) => rowB("oext", i, esc(x[0]), R(x[1]))).join("")}${add("oext", "+ Gasto fixo")}` +
+        `<h2>Assinaturas</h2>${o.ass.map((x, i) => rowB("oass", i, esc(x[0]), `${R(x[1])} ${x[2] == "anual" ? "por ano" : "por mês"}${x[3] ? " · dia " + f(x[3]) : ""}`)).join("")}${add("oass", "+ Assinatura")}` +
+        `<h2>Dívidas</h2>${o.div.map((x, i) => rowB("odiv", i, esc(x[0]), `${R(x[1])} por mês${x[2] != null ? " · faltam " + f(x[2]) : ""}`)).join("")}${add("odiv", "+ Dívida")}` +
+        `${vivo("Mercado (cardápios e lista da casa)", "merc")}`,
+    ) +
+    passo("imp", "4. Guarda para imprevistos", pct("imprev")) +
+    passo(
+      "inv",
+      "5. Investe",
+      pct("invest", "edu", "eduT", "obj", "viagem", "casam", "oport", "apoio") +
+        "<small>Riqueza = o que sobra de Educação e Objetivos. Casa nova e Aposentadoria são o que sobra dos grupos.</small>",
     ) +
     det(
-      "ass",
-      "Assinaturas",
-      `${o.ass.map((x, i) => rowB("oass", i, esc(x[0]), `${R(x[1])} ${x[2] == "anual" ? "por ano" : "por mês"}${x[3] ? " · dia " + f(x[3]) : ""}`)).join("") || "<small>Nenhuma assinatura.</small>"}<button data-a="oass" data-i="-1" style="margin-top:8px">+ Assinatura</button>`,
-    ) +
-    det(
-      "div",
-      "Dívidas",
-      `${o.div.map((x, i) => rowB("odiv", i, esc(x[0]), `${R(x[1])} por mês${x[2] != null ? " · faltam " + f(x[2]) : ""}`)).join("") || "<small>Nenhuma dívida.</small>"}<button data-a="odiv" data-i="-1" style="margin-top:8px">+ Dívida</button>`,
+      "laz",
+      "6. Sobra para o lazer",
+      (solo() ? vivo("Lazer", "l4") : pct("lazer") + vivo("Do casal", "ldt") + vivo("De " + esc(N[0]), "ld") + vivo("De " + esc(N[1]), "lt")),
     ) +
     det(
       "met",
-      "Metas financeiras",
-      MET.map(([k, nm]) => {
-        const [pv, an] = o.meta[k];
-        return `<h2>${nm}</h2><div class="f">${inp("Saldo hoje (R$)", pv, "om", `data-k="${k}" data-j="0"`)}${inp("Prazo (anos)", an, "om", `data-k="${k}" data-j="1"`)}${inp("Quero juntar (R$)", s.alvos[k], "alvo", `data-k="${k}" placeholder="opcional"`)}</div><small data-live="meta" data-k="${k}">${LIVE.meta({ k })}</small>`;
-      }).join(""),
+      "Metas: para onde vai o investido",
+      `<div class="f">${inp("Juros ao mês (%)", o.juros, "oj")}</div>` +
+        MET.map(([k, nm]) => {
+          const [pv, an] = o.meta[k];
+          return `<h2>${nm}</h2><div class="f">${inp("Saldo hoje (R$)", pv, "om", `data-k="${k}" data-j="0"`)}${inp("Prazo (anos)", an, "om", `data-k="${k}" data-j="1"`)}${inp("Quero juntar (R$)", s.alvos[k], "alvo", `data-k="${k}" placeholder="opcional"`)}</div><small data-live="meta" data-k="${k}">${LIVE.meta({ k })}</small>`;
+        }).join(""),
     )
   );
 }
