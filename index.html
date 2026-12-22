@@ -1016,7 +1016,7 @@ function saldoMeta(X, evs, k) {
 }
 /* divisão do "Entrou" em cascata. Não muda orc(): só aplica o Planejar ao valor que entrou. Contas em centavos. */
 const CX_PCT = ["res", "sau"],
-  cxContas = () => ["ass", "div", "merc", ...Object.keys(FIXL), "ext"],
+  cxContas = () => [...Object.keys(FIXL), "div", "merc", "ass", "ext"],
   CX_RESTO = ["eduT", "eduD", "viag", "casam", "ncasa", "oport", "apoio", "apos", "ldt", "ld", "lt"];
 /* quanto de cada item já foi separado no mês; divisões antigas (sem itens) contam para as contas ligadas à caixinha */
 function cxSeparado(X, evs, mes, lig) {
@@ -1041,7 +1041,7 @@ function cxSeparado(X, evs, mes, lig) {
   return { s, antigo };
 }
 /* devolve [{k, grupo, pede, leva}] em centavos, na ordem da cascata */
-function cxPlano(X, evs, valor, quem, mes, lig, adiar = []) {
+function cxPlano(X, evs, valor, quem, mes, lig) {
   const o = orc(X),
     p = X.orc.p,
     pc = (k) => n0(p[k]) / 100,
@@ -1059,7 +1059,7 @@ function cxPlano(X, evs, valor, quem, mes, lig, adiar = []) {
   const falta = cxContas().map((k) => [k, Math.max(0, Math.round(n0(o[k]) * 100) - (s[k] || 0))]).filter((x) => x[1] > 0),
     faltaContas = falta.reduce((t, x) => t + x[1], 0),
     curto = Math.max(0, faltaContas - sobra);
-  for (const [k, v] of falta) curto && adiar.includes(k) ? l.push({ k, grupo: "conta", pede: v, leva: 0 }) : poe(k, "conta", v);
+  for (const [k, v] of falta) poe(k, "conta", v);
   if (!curto) {
     const imp = Math.floor(pc("imprev") * sobra);
     poe("imp", "resto", imp);
@@ -2979,13 +2979,18 @@ function cxAcao(a, id) {
     fecha();
     cxGrava([["caixa", v], ...(val === null ? [] : [ant?.mov && v.meta == (ant.meta || "") ? ["rend", { cx: v.cx, valor: Math.round((val - ant.saldo) * 100) / 100 }] : ["cxsaldo", { cx: v.cx, valor: val }]])]);
   } else if (a == "cxdiv") {
-    const l = cxLer().caixas,
-      v = l.map((c) => [c, lerValor($("#dv-" + c.cx).value || "0") || 0]).filter((x) => x[1] > 0);
-    if (v.reduce((s, x) => s + x[1], 0) > DIV.valor + 0.01) return festa("A divisão passa do valor que entrou");
-    const g = v.map(([c, n]) => {
-      const itens = cxReparte(c.cx, n);
+    const { ag, lista } = DIV,
+      q = new Map(lista.map((c) => [c, Math.round((lerValor($("#dv-" + c.cx).value || "0") || 0) * 100)]).filter((x) => x[1] > 0)),
+      resta = Math.round(DIV.valor * 100) - [...q.values()].reduce((s, n) => s + n, 0);
+    if (resta < -1) return festa("A divisão passa do valor que entrou");
+    const agu = lista.find((c) => c.cx == ag.cx);
+    if (resta > 0) q.set(agu, (q.get(agu) || 0) + resta);
+    const g = [...q].map(([c, cent]) => {
+      const n = cent / 100,
+        itens = cxReparte(c.cx, n);
       return c.meta ? ["aporte", { meta: c.meta, cx: c.cx, valor: n, quem: DIV.quem, itens }] : ["dist", { cx: c.cx, valor: n, itens }];
     });
+    if (q.has(agu) && !cxLer().caixas.some((c) => c.cx == ag.cx)) g.unshift(["caixa", { ...ag, arq: false, meta: "" }]);
     fecha();
     cxGrava(g);
     festa("Salário dividido");
@@ -3067,30 +3072,37 @@ function cxSugestoes() {
   }
   return r;
 }
-let DIV = { valor: 0, quem: "D", adiar: [] };
-function cxDividir(valor, quem, adiar = []) {
+let DIV = { valor: 0, quem: "D" };
+function cxDividir(valor, quem) {
   const { caixas: l, liga } = cxLer(),
     lig = { ...cxSugestoes(), ...liga },
     o = orc(XX()),
-    ag = l.find((c) => c.nome.toLowerCase() == "aguardando"),
-    P = cxPlano(XX(), ST.eventos, valor, quem, mesDe(dia()), lig, adiar),
+    real = l.find((c) => c.nome.toLowerCase() == "aguardando"),
+    /* sem "Aguardando", o campo aparece mesmo assim; a caixinha só é criada ao confirmar */
+    ag = real || { cx: newId(), nome: "Aguardando", banco: "Sem banco", dono: "casal" },
+    lista = real ? l : [...l, ag],
+    P = cxPlano(XX(), ST.eventos, valor, quem, mesDe(dia()), lig),
     nome = Object.fromEntries(cxItens()),
     alvo = (k) => l.find((c) => c.cx == lig[k]) || ag,
     partes = {},
     q = {},
     semCx = [];
+  let semCxV = 0;
   for (const i of P.itens) {
     const c = alvo(i.k);
-    if (i.leva && (!c || !l.some((x) => x.cx == lig[i.k]))) semCx.push(`${nome[i.k]} (${R(i.leva / 100)})`);
-    if (!c || !i.leva) continue;
+    if (!i.leva) continue;
+    if (!l.some((x) => x.cx == lig[i.k])) {
+      semCx.push(`${nome[i.k]} (${R(i.leva / 100)})`);
+      semCxV += i.leva;
+    }
     (partes[c.cx] ||= []).push([i.k, i.leva]);
     q[c.cx] = (q[c.cx] || 0) + i.leva;
   }
-  /* sobra sem destino vai para Aguardando, sem contar como item */
+  /* o que não tem destino (arredondamento) vai para Aguardando, sem contar como item */
   const total = Math.round(valor * 100),
     usado = P.itens.reduce((s, i) => s + i.leva, 0);
-  if (ag && total > usado) q[ag.cx] = (q[ag.cx] || 0) + total - usado;
-  DIV = { valor, quem, adiar, partes };
+  if (total > usado) q[ag.cx] = (q[ag.cx] || 0) + total - usado;
+  DIV = { valor, quem, partes, ag, lista };
   const motivo = (c) => {
     const meus = cxItens().map(([k]) => k).filter((k) => lig[k] == c.cx);
     if (!meus.length) return "sem item ligado";
@@ -3100,16 +3112,20 @@ function cxDividir(valor, quem, adiar = []) {
     if (meus.every((k) => !(n0(o[k]) > 0) && !["res", "sau", "merD", "merT"].includes(k))) return "sem valor no Planejar";
     return "não sobrou";
   };
-  const contas = P.itens.filter((i) => i.grupo == "conta"),
-    faltou = contas.reduce((s, i) => s + i.pede - i.leva, 0);
+  const faltas = P.itens.filter((i) => i.grupo == "conta" && i.leva < i.pede),
+    lazer = ["ldt", "ld", "lt"],
+    soma = (f) => P.itens.filter(f).reduce((s, i) => s + i.leva, 0),
+    resumo = [
+      ["Contas", soma((i) => i.grupo == "conta")],
+      ["Mérito, reserva e saúde", soma((i) => i.grupo == "pct")],
+      ["Imprevistos e investimentos", soma((i) => i.grupo == "resto" && !lazer.includes(i.k))],
+      ["Lazer", soma((i) => lazer.includes(i.k))],
+      ["Sem destino", total - usado],
+    ];
   sheet(
     `<h2>Dividir ${R(valor)}</h2><small>Primeiro mérito, reserva e saúde. Depois as contas do mês. Do que sobrar: imprevistos, investimentos e lazer. O que for para meta já conta como “Guardei”.</small>${
       P.antigo ? "<small>Este mês já tinha divisão antiga, sem detalhe. Contei esse dinheiro como já separado para as contas ligadas à mesma caixinha. Confira os valores.</small>" : ""
-    }${
-      P.curto
-        ? `<p class="negc" id="dv-curto"><b>Faltam ${R(P.curto / 100)} para as contas.</b></p><small>Marque o que fica para a próxima entrada. Desta vez não há investimentos nem lazer.</small>${contas.map((i) => `<label class="r"><span>${esc(nome[i.k])} (${R(i.pede / 100)})${i.leva < i.pede && !adiar.includes(i.k) ? `<br><small class="negc">só cabem ${R(i.leva / 100)}</small>` : ""}</span><input type="checkbox" data-adia="${i.k}"${adiar.includes(i.k) ? " checked" : ""}></label>`).join("")}<small>Fica para depois: ${R(faltou / 100)}</small>`
-        : ""
-    }<p><b id="dv-resta"></b></p>${semCx.length ? `<small>Sem caixinha ligada (${ag ? "foi para Aguardando" : "ficou fora"}): ${esc(semCx.join(", "))}</small>` : ""}${l
+    }${P.curto ? `<p class="negc" id="dv-curto"><b>Faltam ${R(P.curto / 100)}:</b> ${faltas.map((i) => `${esc(nome[i.k])} ${R((i.pede - i.leva) / 100)}`).join(", ")}.</p><small>A próxima entrada cobre isso primeiro. Desta vez não há investimentos nem lazer.</small>` : ""}<div id="dv-resumo">${resumo.map(([n, v]) => `<div class="r"><span>${n}</span><b>${R(v / 100)}</b></div>`).join("")}</div><p><b id="dv-resta"></b></p>${semCx.length ? `<small>Vai para Aguardando por falta de caixinha ligada (${R(semCxV / 100)}): ${esc(semCx.join(", "))}</small>` : ""}${lista
       .map((c) => cxCampo("dv-" + c.cx, esc(c.nome + " · " + c.banco), q[c.cx] ? (q[c.cx] / 100).toFixed(2).replace(".", ",") : "", 'inputmode="decimal" data-dv') + (q[c.cx] ? "" : `<small>Zerada: ${motivo(c)}</small>`))
       .join("")}<details class="oi"><summary>Ligar itens do Planejar</summary>${cxItens()
       .filter(([k]) => n0(o[k]) > 0 || ["res", "sau", "merD", "merT"].includes(k))
@@ -3121,8 +3137,8 @@ function cxDividir(valor, quem, adiar = []) {
 function cxResta() {
   const el = $("#dv-resta");
   if (!el) return;
-  const r = Math.round(DIV.valor * 100) - cxLer().caixas.reduce((s, c) => s + Math.round((lerValor($("#dv-" + c.cx)?.value || "0") || 0) * 100), 0);
-  el.textContent = r < 0 ? `Passou ${R(-r / 100)} do que entrou` : `Falta distribuir: ${R(r / 100)}`;
+  const r = Math.round(DIV.valor * 100) - DIV.lista.reduce((s, c) => s + Math.round((lerValor($("#dv-" + c.cx)?.value || "0") || 0) * 100), 0);
+  el.textContent = r < 0 ? `Passou ${R(-r / 100)} do que entrou` : r ? `Sobra ${R(r / 100)}: vai para Aguardando` : "Tudo distribuído";
 }
 /* reparte o valor confirmado de cada caixinha entre os itens dela, na ordem da cascata */
 function cxReparte(cx, valor) {
@@ -3152,9 +3168,6 @@ function cxReparte(cx, valor) {
 }
 LST("input", (e) => {
   if (e.target.matches?.("[data-dv]")) cxResta();
-});
-LST("change", (e) => {
-  if (e.target.matches?.("[data-adia]")) cxDividir(DIV.valor, DIV.quem, [...document.querySelectorAll("[data-adia]:checked")].map((x) => x.dataset.adia));
 });
 /* campos de pagamento (Gastei e compra do mercado); sem caixinhas, nada muda */
 function cxPagto() {
