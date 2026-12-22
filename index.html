@@ -1830,17 +1830,20 @@ const g=k=>{try{return localStorage.getItem(k)}catch(e){return null}},sv=(k,v)=>
 const jp=(t,d)=>{try{const v=JSON.parse(t);return v==null?d:v}catch(e){return d}};
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let A=jp(g('nuvem-auth'),null),HS={},cur=null,busy=false,busyS=null,tm0=null,applying=false,again=new Set(),mo=null;
+// configuração que ainda não chegou à nuvem: guarda o horário da edição até o envio dar certo (vale mesmo fechando o app)
+const PEND='nuvem-pend',EXP='nuvem-expirou';let enviando=false,aviso='';
+const rm=k=>{try{localStorage.removeItem(k)}catch(e){}};
 const st=s=>sv('nuvem-st-'+s.h.key,JSON.stringify({pushed:[...s.pushed],cursor:s.P.cursor||null}));
 const hora=d=>d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
 const erro=e=>e instanceof TypeError?'Sem internet. Tento de novo quando voltar.':e.message=='SESSAO'?'Sessão expirada. Entre de novo.':String(e.message||e).slice(0,140);
 async function tok(grant,body){const r=await fetch(U+'/auth/v1/token?grant_type='+grant,{method:'POST',headers:{apikey:K,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));
  if(!r.ok)throw new Error(/invalid login/i.test(j.msg||j.error_description||'')?'E-mail ou senha incorretos.':(j.error_description||j.msg||j.message||'erro '+r.status));
- A={access:j.access_token,refresh:j.refresh_token,exp:Math.floor(Date.now()/1000)+(j.expires_in||3600),email:(j.user&&j.user.email)||(A&&A.email)||''};sv('nuvem-auth',JSON.stringify(A))}
+ A={access:j.access_token,refresh:j.refresh_token,exp:Math.floor(Date.now()/1000)+(j.expires_in||3600),email:(j.user&&j.user.email)||(A&&A.email)||''};sv('nuvem-auth',JSON.stringify(A));rm(EXP)}
 async function refresh(){try{await tok('refresh_token',{refresh_token:A.refresh});return true}catch(e){return false}}
 async function api(path,o,retry=true){o=o||{};if(A&&A.exp<Date.now()/1000+60)await refresh();
  const h={apikey:K,'Content-Type':'application/json',...(o.headers||{})};if(A)h.Authorization='Bearer '+A.access;
  const r=await fetch(U+path,{...o,headers:h});
- if(r.status==401&&A&&retry){if(await refresh())return api(path,o,false);A=null;sv('nuvem-auth','null');throw new Error('SESSAO')}
+ if(r.status==401&&A&&retry){if(await refresh())return api(path,o,false);A=null;sv('nuvem-auth','null');sv(EXP,'1');throw new Error('SESSAO')}
  if(!r.ok){const t=await r.text();throw new Error(t.slice(0,160)||('erro '+r.status))}
  return r.json().catch(()=>null)}
 async function sync(s=cur){
@@ -1859,13 +1862,20 @@ async function sync(s=cur){
   s.last=new Date()
  }catch(e){s.msg=erro(e)}
  busy=false;busyS=null;paint();const q=[...again];again.clear();q.forEach(x=>sync(x))}
-async function cfgPut(s=cur){if(!s||!s.h.cfgPut)return;s.msg='';try{await api('/rest/v1/sync?on_conflict=id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify([{id:'snap-config',kind:'snap',body:{...s.h.cfgPut(),cfgT:new Date().toISOString()}}])});s.msg='Configuração enviada para a nuvem.'}catch(e){s.msg=erro(e)}paint()}
+async function cfgPut(s=cur){if(!s||!s.h.cfgPut)return;s.msg='';try{await api('/rest/v1/sync?on_conflict=id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify([{id:'snap-config',kind:'snap',body:{...s.h.cfgPut(),cfgT:new Date().toISOString()}}])});rm(PEND);aviso='';s.msg='Configuração enviada para a nuvem.'}catch(e){s.msg=erro(e)}paint()}
+// reenvio: se a nuvem já tem algo mais novo que a edição pendente, a nuvem vence (mesma regra do recebimento)
+async function envia(){const s=HS.configurador,t=g(PEND);if(!U||!A||!s||!t||enviando)return;enviando=true;let ok=false;
+ try{const r=await api('/rest/v1/sync?id=eq.snap-config&select=body'),rt=(r&&r[0]&&r[0].body&&r[0].body.cfgT)||'';
+  if(rt>t){if(g(PEND)===t)rm(PEND);aviso='Outro aparelho enviou uma configuração mais nova. Ela foi mantida; confira sua última alteração.';if(cur&&!cur.h.noEv)sync(cur)}
+  else{await api('/rest/v1/sync?on_conflict=id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify([{id:'snap-config',kind:'snap',body:{...s.h.cfgPut(),cfgT:t}}])});if(g(PEND)===t)rm(PEND);aviso=''}
+  ok=true}catch(e){aviso=erro(e)}
+ enviando=false;paint();if(ok&&g(PEND))envia()}
 async function pullCfg(s){if(!s.h.cfgApply)return;const r=await api('/rest/v1/sync?id=eq.snap-config&select=body');if(r&&r.length)s.h.cfgApply(r[0].body)}
 async function cfgGet(s=cur){if(!s||!s.h.cfgGet)return;s.msg='';try{const r=await api('/rest/v1/sync?id=eq.snap-config&select=body');if(!r||!r.length)s.msg='Ainda não há configuração na nuvem. Envie pelo configurador ou pelo Resumo.';else s.h.cfgGet(r[0].body)}catch(e){s.msg=erro(e)}paint()}
-function dirty(id){const s=HS[id];if(applying||!U||!A||!s)return;clearTimeout(s.tm);if(s.h.autoPut){if(s.touched)s.tm=setTimeout(()=>cfgPut(s),3000);return}s.tm=setTimeout(()=>sync(s),1500)}
-function inner(s){const H=s&&s.h,msg=s&&s.msg,h='<h2>Nuvem</h2>',m=msg?`<p><small>${esc(msg)}</small></p>`:'';
+function dirty(id){const s=HS[id];if(applying||!U||!s)return;if(s.h.autoPut){if(s.touched&&(A||g(EXP))){sv(PEND,new Date().toISOString());clearTimeout(s.tm);s.tm=setTimeout(envia,3000);paint()}return}if(!A)return;clearTimeout(s.tm);s.tm=setTimeout(()=>sync(s),1500)}
+function inner(s){const H=s&&s.h,msg=s&&s.msg,h='<h2>Nuvem</h2>',p=g(PEND)?'Há uma alteração de configuração ainda não enviada. Tento de novo sozinho.':'',m=[p,aviso,msg].filter(Boolean).map(x=>`<p><small>${esc(x)}</small></p>`).join('');
  if(!U)return h+'<small>Ainda não configurada: falta o endereço do projeto no arquivo config.js.</small>';
- if(!A)return h+'<small>Entre com a conta da família para ver os mesmos dados em todos os aparelhos.</small><button class="p" style="width:100%;margin-top:10px" data-sy="login">Entrar</button>'+m;
+ if(!A)return h+(p?'<small>Há uma alteração esperando: ela é enviada quando você entrar.</small><br>':'')+'<small>Entre com a conta da família para ver os mesmos dados em todos os aparelhos.</small><button class="p" style="width:100%;margin-top:10px" data-sy="login">Entrar</button>'+m;
  return h+`<p>${busyS&&busyS===s?'Sincronizando…':s&&s.last?'Sincronizado às '+hora(s.last):'Conectado'}<br><small>${esc(A.email||'')}</small></p><div class="f">${H&&!H.noEv?'<button class="p" data-sy="now">Sincronizar agora</button>':''}${H&&H.cfgPut?'<button data-sy="cfgput">Enviar configuração</button>':''}${H&&H.cfgGet?'<button data-sy="cfgget">Buscar configuração</button>':''}<button data-sy="out">Sair</button></div>`+m}
 function paint(){const el=document.getElementById('nuvemCard');if(!el)return;const h=inner(cur);if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h}}
 const card=id=>'<div class="c" id="nuvemCard">'+inner(HS[id])+'</div>';
@@ -1875,14 +1885,14 @@ function init(id,h){const P=jp(g('nuvem-st-'+h.key),{});HS[id]={id,h,P,pushed:ne
 // troca de app: só o handler ativo pinta o cartão, observa #m e sincroniza; timers pendentes dos outros seguem (cada um com o seu estado)
 function use(id){const s=HS[id]||null;cur=s;if(mo){mo.disconnect();mo=null}
  if(s&&s.w){const m=document.getElementById('m');if(m){mo=new MutationObserver(paint);mo.observe(m,{childList:true,subtree:true})}}
- paint();if(s&&U&&A)setTimeout(()=>{if(cur!==s)return;if(s.h.noEv)s.last=new Date();else sync(s)},700)}
+ paint();if(s&&U&&A)setTimeout(()=>{if(cur!==s)return;envia();if(s.h.noEv)s.last=new Date();else sync(s)},700)}
 ['pointerdown','keydown'].forEach(k=>addEventListener(k,e=>{if(cur&&!(e.target.closest&&e.target.closest('[data-appsel]')))cur.touched=true},{capture:true}));
 document.addEventListener('click',e=>{const t=e.target.closest('[data-sy]');if(!t)return;const a=t.dataset.sy;
  if(a=='login')loginUI();else if(a=='fecha')document.getElementById('nuvemLogin')?.remove();else if(a=='now')sync();else if(a=='cfgput')cfgPut();else if(a=='cfgget')cfgGet();
- else if(a=='out'){A=null;sv('nuvem-auth','null');if(cur)cur.msg='';paint()}});
+ else if(a=='out'){A=null;sv('nuvem-auth','null');rm(EXP);rm(PEND);aviso='';if(cur)cur.msg='';paint()}});
 document.addEventListener('submit',async e=>{if(e.target.id!='nuvemForm')return;e.preventDefault();const f=e.target,b=f.querySelector('.p');b.disabled=true;
- try{await tok('password',{email:f.e.value.trim(),password:f.p.value});document.getElementById('nuvemLogin')?.remove();if(cur)cur.msg='';paint();sync()}catch(x){document.getElementById('nuvemErr').textContent=erro(x);b.disabled=false}});
-const kick=()=>{if(U&&A&&cur&&!cur.h.noEv)sync(cur)};addEventListener('online',kick);document.addEventListener('visibilitychange',()=>{if(!document.hidden)kick()});setInterval(()=>{if(!document.hidden)kick()},90000);
+ try{await tok('password',{email:f.e.value.trim(),password:f.p.value});document.getElementById('nuvemLogin')?.remove();if(cur)cur.msg='';paint();await envia();sync()}catch(x){document.getElementById('nuvemErr').textContent=erro(x);b.disabled=false}});
+const kick=()=>{envia();if(U&&A&&cur&&!cur.h.noEv)sync(cur)};addEventListener('online',kick);document.addEventListener('visibilitychange',()=>{if(!document.hidden)kick()});setInterval(()=>{if(!document.hidden)kick()},90000);
 // fachada por app: o app só enxerga o próprio handler
 const para=id=>({touch:()=>{if(HS[id])HS[id].touched=true},init:h=>init(id,h),card:()=>card(id),dirty:()=>dirty(id),watch:()=>{if(HS[id])HS[id].w=true;if(cur===HS[id])use(id)}});
 return{para,use,sync,paint,cfgPut,cfgGet,login:(e,p)=>tok('password',{email:e,password:p}).then(()=>{if(cur)cur.msg='';paint();return sync()})}})();
@@ -1911,20 +1921,22 @@ const PFX=['cotidiano-','nave-mae-','configurador-','painel-'],BKT='app-backup-t
 const chaves=()=>{const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(PFX.some(p=>k.startsWith(p)))o[k]=localStorage.getItem(k)}}catch(e){}return o};
 const bkPend=()=>{const t=lsg(BKT);return Object.keys(chaves()).some(k=>/-v1$/.test(k))&&(!t||Date.now()-Date.parse(t)>30*864e5)};
 const bkMarca=()=>{const b=document.getElementById('bkb');if(!b)return;const p=bkPend();b.classList.toggle('pend',p);b.setAttribute('aria-label',p?'Backup de tudo (faz mais de 30 dias)':'Backup de tudo')};
+const bkCard=()=>`<section class="c" id="bk-card"><h2>Backup</h2><p><small>${lsg(BKT)?'Último backup: '+dBr(lsg(BKT)):'Ainda sem backup neste aparelho.'}</small></p><div class="f"><button type="button" class="p" data-bk="exp">Fazer backup</button><button type="button" data-bk="rimp">Restaurar backup</button></div><small>Um arquivo só, com tudo deste aparelho.</small></section>`;
 const bkEl=()=>document.getElementById('bk'),obAberto=()=>{const d=document.getElementById('ob');return !!(d&&d.open)},bkMsg=h=>{const e=(obAberto()&&document.getElementById('obmsg'))||document.getElementById('bkmsg');if(e)e.innerHTML=h};
 const dBr=t=>t?new Date(t).toLocaleDateString('pt-BR'):'';
 function bkAbre(){const t=lsg(BKT);bkEl().innerHTML=`<h2>Backup de tudo</h2><p>Um arquivo com os dados dos três apps deste aparelho. A senha da nuvem não entra.</p><p><small>${t?'Último backup: '+dBr(t):'Ainda sem backup neste aparelho.'}</small></p><div class="f"><button class="p" data-bk="exp">Exportar tudo</button><button data-bk="imp">Importar tudo</button><button data-bk="x">Fechar</button></div><input type="file" id="bkarq" accept=".json,application/json"><div id="bkmsg" role="status"></div>`;if(!bkEl().open)bkEl().showModal()}
 let bkPend_=null;
 function bkLer(txt){let o;try{o=JSON.parse(txt)}catch(e){return bkMsg('<p>Arquivo não reconhecido (não é um .json válido).</p>')}
- const d=o&&o.formato==BKF&&o.dados&&typeof o.dados=='object'?o.dados:null;if(!d)return bkMsg('<p>Este arquivo não é um backup de tudo. Para backups de um app só, use a tela de dados do próprio app.</p>');
+ const d=o&&o.formato==BKF&&o.dados&&typeof o.dados=='object'?o.dados:null;if(!d)return bkMsg('<p>Este arquivo não é um backup de tudo. Para backups de um app só, abra Mais > Avançado e arquivos antigos.</p>');
  const ok={};for(const[k,v]of Object.entries(d))if(typeof v=='string'&&PFX.some(p=>k.startsWith(p)))ok[k]=v;
  for(const k of['cotidiano-painel-v1','nave-mae-v1','configurador-v1'])if(k in ok){try{JSON.parse(ok[k])}catch(e){return bkMsg('<p>O arquivo está danificado ('+k+').</p>')}}
  const n=Object.keys(ok).length;if(!n)return bkMsg('<p>O arquivo não tem dados dos apps.</p>');
  bkPend_=ok;bkMsg(`<p>Substituir os dados deste aparelho pelos do arquivo${o.t?' ('+dBr(o.t)+')':''}? São ${n} itens. O que está aqui e não está no arquivo é mantido; o resto é trocado.</p><div class="f"><button class="p" data-bk="ok">Substituir</button><button data-bk="x">Cancelar</button></div>`)}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-bk],#bkb');if(!t)return;if(t.id=='bkb')return bkAbre();const a=t.dataset.bk;
  if(a=='x'){bkPend_=null;if(obAberto())bkMsg('');else bkEl().close()}
+ else if(a=='rimp'){bkAbre();document.getElementById('bkarq').click()}
  else if(a=='imp')document.getElementById('bkarq').click();
- else if(a=='exp'){const t0=new Date().toISOString(),b=new Blob([JSON.stringify({formato:BKF,ver:1,t:t0,dados:chaves()})],{type:'application/json'}),l=document.createElement('a');l.href=URL.createObjectURL(b);l.download='painel-backup-'+t0.slice(0,10)+'.json';document.body.append(l);l.click();setTimeout(()=>{l.remove();URL.revokeObjectURL(l.href)},500);try{localStorage.setItem(BKT,t0)}catch(x){}bkMarca();bkMsg('<p>Backup baixado.</p>')}
+ else if(a=='exp'){const t0=new Date().toISOString(),b=new Blob([JSON.stringify({formato:BKF,ver:1,t:t0,dados:chaves()})],{type:'application/json'}),l=document.createElement('a');l.href=URL.createObjectURL(b);l.download='painel-backup-'+t0.slice(0,10)+'.json';document.body.append(l);l.click();setTimeout(()=>{l.remove();URL.revokeObjectURL(l.href)},500);try{localStorage.setItem(BKT,t0)}catch(x){}bkMarca();bkMsg('<p>Backup baixado.</p>');paint()}
  else if(a=='ok'&&bkPend_){try{for(const[k,v]of Object.entries(bkPend_))localStorage.setItem(k,v)}catch(x){return bkMsg('<p>Não consegui gravar (sem espaço?). Nada foi trocado por completo; tente de novo.</p>')}bkPend_=null;if(obAberto())lss('painel-onboard','1');location.reload()}});
 document.addEventListener('change',e=>{const t=e.target;if((t.id!='bkarq'&&t.id!='ob-arq')||!t.files[0])return;const r=new FileReader();r.onload=()=>bkLer(r.result);r.onerror=()=>bkMsg('<p>Não consegui ler o arquivo.</p>');r.readAsText(t.files[0]);t.value=''});
 const SOLO='painel-solo',solo=()=>lsg(SOLO)=='1';
@@ -3517,13 +3529,9 @@ function exportar() {
 const novosDesdeExport = () => (ST.ult ? ST.eventos.filter((e) => e.t > ST.ult.t).length : ST.eventos.length);
 function V_eu() {
   const X = XX(),
-    { lista, seq } = conquistas(X, ST.eventos, perfil),
-    n = novosDesdeExport(),
-    ult = ST.ult ? br(ST.ult.t.slice(0, 10)) : "nunca",
-    dd = diasEntre(ST.ult?.t?.slice(0, 10) || ST.ini, dia());
+    { lista, seq } = conquistas(X, ST.eventos, perfil);
   return `<header class="hero"><h1>Eu · ${esc(nomeP(perfil))}</h1><b class="big">${seq.atual} ${seq.atual == 1 ? "dia" : "dias"}</b><small>de sequência · melhor: ${seq.melhor}</small></header>
 ${locked ? '<p class="al">Os dados salvos neste aparelho são de uma versão mais nova do app. Nada será sobrescrito: atualize o app.</p>' : ""}${stored ? "" : '<p class="al">Este navegador não permite salvar. Exporte antes de fechar.</p>'}
-<div class="c"><h2>Registros</h2><p><b>${n}</b> registro${n == 1 ? "" : "s"} novo${n == 1 ? "" : "s"} desde a última exportação<br><small>Última exportação: ${ult} · total de ${ST.eventos.length} registros</small></p>${dd > 5 ? '<p class="bk2">Faz mais de 5 dias sem exportar.</p>' : ""}<button class="p comi" data-a="exportar">Exportar registros</button><small>Leve o arquivo .json para a nave-mãe.</small></div>
 <div class="c"><h2>Conquistas</h2><div class="selo">${lista.map((b) => `<div class="${b.ok ? "" : "nao"}"><b>${b.ok ? "★" : "☆"} ${esc(b.t)}</b><small>${esc(b.d)}</small></div>`).join("")}</div></div>
 <div class="c"><h2>Resumo da semana</h2>${mensagemDomingo(X, ST.eventos, perfil, dia())
     .map((t) => `<p>${esc(t)}</p>`)
@@ -3538,7 +3546,10 @@ ${locked ? '<p class="al">Os dados salvos neste aparelho são de uma versão mai
         `<button data-a="tema" data-v="${v}" class="${ST.tema == v ? "on" : ""}" aria-pressed="${ST.tema == v}">${t}</button>`,
     )
     .join("")}</div></div>
-${SYNC.card()}<div class="c"><h2>Importar de outro aparelho</h2><button data-a="impcfg" style="width:100%">Importar configuração ou registros</button><small>Aceita a configuração do Resumo, o backup do painel antigo e arquivos de registros de outro aparelho.</small><div class="f mt"><button data-a="bkp">Backup completo</button><button data-a="rest">Restaurar backup</button></div><input type="file" id="arq" accept=".json,application/json"></div>`;
+${SYNC.card()}`;
+}
+function V_arq() {
+  return `<div class="c"><h2>Juntar registros sem nuvem</h2><div class="f"><button data-a="exportar">Exportar registros</button><button data-a="impcfg">Abrir arquivo</button></div><small>Exporte num celular e abra no outro: os registros se somam, sem repetir. Também abre configuração do Resumo e backups antigos do cotidiano ou do painel.</small><input type="file" id="arq" accept=".json,application/json"></div>`;
 }
 function lerArquivo(file) {
   const r = new FileReader();
@@ -3612,7 +3623,7 @@ function confirmaPend() {
   HOST.espalha("cotidiano");
 }
 /* ---------- render ---------- */
-const VIEWS = { hoje: V_hoje, compras: V_compras, itens: V_itens, dinheiro: V_dinheiro, eu: V_eu };
+const VIEWS = { hoje: V_hoje, compras: V_compras, itens: V_itens, dinheiro: V_dinheiro, eu: V_eu, arq: V_arq };
 function view(n) {
   if (n == "undo") return undoBar();
   try {
@@ -4817,10 +4828,10 @@ function V_dados() {
     n = (t) => ev.filter((e) => e.tipo == t).length,
     pp = (i) => ev.filter((e) => e.perfil === i).length,
     ds = ev.map((e) => e.d).sort();
-  return `<div class="grade"><div class="c"><h2>Importar</h2><button class="p" style="width:100%;min-height:56px" data-a="impreg">Importar registros (um ou vários .json)</button><small>Pode importar de vários aparelhos. Registros repetidos são ignorados, então importar o mesmo arquivo duas vezes não duplica nada.</small><button class="mt" style="width:100%" data-a="impold">Importar backup do painel antigo</button><input type="file" id="arq" multiple accept=".json,application/json"><div id="res"></div></div>
+  return `<div class="grade"><div class="c"><h2>Resumo: arquivos antigos</h2><button style="width:100%" data-a="impreg">Abrir arquivos do Resumo</button><small>Registros de um ou vários celulares, backup antigo do Resumo ou do painel. Registros repetidos são ignorados.</small><input type="file" id="arq" multiple accept=".json,application/json"><div id="res"></div></div>
 <div class="c"><h2>Situação</h2><div class="r"><span>Registros</span><b>${ev.length}</b></div><div class="r"><span>${esc(nomeP(0))}</span><b>${pp(0)}</b></div><div class="r"><span>${esc(nomeP(1))}</span><b>${pp(1)}</b></div><div class="r"><span>Casal</span><b>${pp("casal")}</b></div><div class="r"><span>Período</span><b>${ds.length ? br(ds[0]) + " a " + br(ds[ds.length - 1]) : "—"}</b></div><div class="r"><span>Refeições · compras · lançamentos</span><b>${n("refeicao")} · ${n("compra")} · ${["gasto", "entrada", "aporte", "pagou"].reduce((s, t) => s + n(t), 0)}</b></div></div>
-${SYNC.card()}<div class="c"><h2>Exportar</h2><button class="p" style="width:100%" data-a="cfg">Configuração para o cotidiano</button><small>Cardápios, preços, lista da casa, metas e orçamento, já com o estoque e os saldos de hoje.</small><div class="f mt"><button data-a="bkp">Backup do Resumo</button><button data-a="rest">Restaurar</button></div><button class="mt" style="width:100%" data-a="xlsx">Relatório do mês (.xlsx)</button></div>
-<div class="c"><h2>Apagar dados</h2><button data-a="limpa" style="width:100%">Apagar registros desta nave</button><small>A configuração é mantida.</small></div></div>${locked ? '<p class="al">Há dados de uma versão mais nova do app neste navegador. Nada será sobrescrito.</p>' : ""}${stored ? "" : '<p class="al">Este navegador não permite salvar. Exporte um backup antes de fechar.</p>'}`;
+<div class="c"><h2>Relatório</h2><button style="width:100%" data-a="xlsx">Relatório do mês (.xlsx)</button></div>
+<div class="c"><h2>Apagar dados</h2><button data-a="limpa" style="width:100%">Apagar registros do Resumo</button><small>A configuração é mantida.</small></div></div>${locked ? '<p class="al">Há dados de uma versão mais nova do app neste navegador. Nada será sobrescrito.</p>' : ""}${stored ? "" : '<p class="al">Este navegador não permite salvar. Faça um backup antes de fechar.</p>'}`;
 }
 function lerArqs(files) {
   const out = [];
@@ -6040,16 +6051,15 @@ const entForm = (i) => {
   };
 /* ---------- AJUSTES, BACKUP E PLANILHA ---------- */
 function V_ajustes() {
-  const u = lsGet(BK),
-    dd = u ? diasEntre(u, hoje()) : null;
   return (
-    hero("Ajustes", "<small>Backup, configuração e planilha</small>") +
+    hero("Ajustes", "<small>Planilha e configuração padrão</small>") +
     (stored ? "" : '<p class="al">Este navegador não permite salvar. Exporte antes de fechar.</p>') +
-    `${SYNC.card()}
-<div class="c"><h2>Configuração e backup</h2><div class="f"><button data-a="cfgx">Exportar configuração</button><button data-a="cfgi">Importar configuração</button><button data-a="bkp">Backup completo</button><button data-a="rest">Restaurar backup</button></div><small>${u ? "Último backup: " + br(u) : "Nenhum backup baixado ainda."}</small>${dd == null || dd >= 7 ? '<p class="bk2" role="status">Faz mais de 7 dias sem backup.</p>' : ""}<small>Aceita configuração do cotidiano, do Resumo, backup deste app e backup do painel antigo.</small><input type="file" id="arq" accept=".json,application/json" aria-label="Arquivo de configuração ou backup"></div>
-<div class="c"><h2>Planilha</h2><div class="f"><button data-a="exp">Baixar relatório (.xlsx)</button><button data-a="imp">Importar planilha</button></div><input type="file" id="xl" accept=".xlsx" aria-label="Planilha .xlsx"></div>
+    `<div class="c"><h2>Planilha</h2><div class="f"><button data-a="exp">Baixar relatório (.xlsx)</button><button data-a="imp">Importar planilha</button></div><input type="file" id="xl" accept=".xlsx" aria-label="Planilha .xlsx"></div>
 <div class="c"><button data-a="reset" style="width:100%">Restaurar configuração padrão</button></div>`
   );
+}
+function V_arqCfg() {
+  return `<div class="c"><h2>Só a configuração</h2><div class="f"><button data-a="cfgx">Exportar configuração</button><button data-a="cfgi">Abrir arquivo</button></div><small>Cardápio, preços, orçamento e perfil. Também abre backups antigos desta parte.</small><input type="file" id="arq" accept=".json,application/json" aria-label="Arquivo de configuração ou backup"></div>`;
 }
 function baixa(nome, txt, tipo) {
   const a = document.createElement("a");
@@ -6272,7 +6282,7 @@ async function importX(file) {
   }
 }
 /* ---------- tela ---------- */
-const VIEWS = { cardapio: V_cardapio, perfil: V_perfil, orcamento: V_orc, ajustes: V_ajustes };
+const VIEWS = { cardapio: V_cardapio, perfil: V_perfil, orcamento: V_orc, ajustes: V_ajustes, arq: V_arqCfg };
 function view(n) {
   try {
     return VIEWS[n]();
@@ -6619,7 +6629,7 @@ const PLAN={
  comida:s=>s=='ana'?[['nave-mae','seg'],['nave-mae','dieta'],['nave-mae','compras'],['nave-mae','metaspeso']]:s=='card'?[['configurador','cardapio']]:s=='itens'?[['cotidiano','itens']]:[['cotidiano','compras']],
  dinheiro:()=>[['cotidiano','dinheiro'],['d','ana','Análise do mês',[['nave-mae','seg'],['nave-mae','dinheiro'],['nave-mae','metasfin']]],['d','plan','Planejar',[['configurador','orcamento']]]],
  semana:()=>[['nave-mae','seg'],['nave-mae','visao']],
- mais:()=>[['cotidiano','eu'],['s','solo'],['configurador','perfil'],['configurador','ajustes'],['nave-mae','dados']]};
+ mais:()=>[['cotidiano','eu'],['s','bk'],['s','solo'],['configurador','perfil'],['configurador','ajustes'],['d','arq','Avançado e arquivos antigos',[['cotidiano','arq'],['configurador','arq'],['nave-mae','dados']]]]};
 const SUBT={comida:1};
 let TAB='hoje',PF=0,LAST=0,SUB={comida:'reg'},NOVO=true;
 const casalOk=()=>!solo()&&(TAB=='semana'||(SUBT[TAB]&&SUB[TAB]=='ana')||TAB=='dinheiro');
@@ -6639,7 +6649,7 @@ function paint(){
   E.cotidiano.api.setCasal(PF=='c'&&casalOk());
   const pl=PLAN[TAB](sub),per=TAB!='semana'||true;
   if(pl.some(x=>x[0]=='cotidiano'))pl.push(['cotidiano','undo']);
-  const sc=secoes(),um=([id,v,t,f])=>id=='d'?`<details class="dsec" id="sec-${v}" data-sec="${v}"${sc[v]?' open':''}><summary><h2 class="sec">${t}</h2></summary>${f.map(um).join('')}</details>`:id=='s'?soloCard():`<section class="eng" data-eng="${id}">${v=='seg'?E[id].api.view('seg',true):E[id].api.view(v)}</section>`;
+  const sc=secoes(),um=([id,v,t,f])=>id=='d'?`<details class="dsec" id="sec-${v}" data-sec="${v}"${sc[v]?' open':''}><summary><h2 class="sec">${t}</h2></summary>${f.map(um).join('')}</details>`:id=='s'?(v=='bk'?bkCard():soloCard()):`<section class="eng" data-eng="${id}">${v=='seg'?E[id].api.view('seg',true):E[id].api.view(v)}</section>`;
   const h=pl.map(um).join('');
   const fin=TAB=='dinheiro',cas=PF=='c'&&casalOk();
   R.dataset.modo=fin?'fin':(cas&&TAB=='semana'?'':'dieta');if(R.dataset.modo==='')delete R.dataset.modo;
