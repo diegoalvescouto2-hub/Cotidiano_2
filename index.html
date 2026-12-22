@@ -779,7 +779,7 @@ function histItens(evs) {
     g.nome = nome;
     g.regs.push(r);
   };
-  for (const e of ativos(evs).sort(porT)) {
+  for (const e of ativos(evs).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : porT(a, b)))) {
     const v = e.v || {};
     if (e.tipo == "preco" && v.preco > 0 && v.embalagemG > 0)
       add(v.alimento, "g", { d: e.d, qtd: v.embalagemG, valor: v.preco, preco: (v.preco / v.embalagemG) * 1000, anotado: true, real: true });
@@ -992,9 +992,9 @@ function caixas(evs) {
       if (x) s[x.cx] = (s[x.cx] || 0) + n0(v.valor);
     }
   }
-  const faturas = cred.flatMap((e) => (k.has(e.v.card) ? parcelas(e.d, n0(e.v.valor), e.v.parcelas || 1, k.get(e.v.card)).map((p) => ({ ...p, card: e.v.card, cx: e.v.cx, ref: e.id })) : [])).filter((p) => !pagas.has(p.ref + "|" + p.venc)),
+  const faturas = cred.flatMap((e) => (k.has(e.v.card) ? parcelas(e.d, n0(e.v.valor), e.v.parcelas || 1, k.get(e.v.card)).map((p) => ({ ...p, card: e.v.card, cx: e.v.cx, ref: e.id, futura: (e.v.parcelas || 1) > 1 && e.v.abate != "total" && p.venc > parcelas(hoje(), 1, 1, k.get(e.v.card))[0].venc })) : [])).filter((p) => !pagas.has(p.ref + "|" + p.venc)),
     comp = {};
-  for (const p of faturas) comp[p.cx] = (comp[p.cx] || 0) + Math.round(p.valor * 100);
+  for (const p of faturas) if (!p.futura) comp[p.cx] = (comp[p.cx] || 0) + Math.round(p.valor * 100);
   return { faturas, caixas: [...c.values()].filter((x) => !x.arq).map((x) => ({ ...x, saldo: Math.round((s[x.cx] || 0) * 100) / 100, mov: x.cx in s, comp: (comp[x.cx] || 0) / 100 })), cartoes: [...k.values()].filter((x) => !x.arq), ids: new Set([...c.keys(), ...k.keys()]), liga };
 }
 function saldoMeta(X, evs, k) {
@@ -1412,7 +1412,64 @@ function mercadoMes(X, evs, mes) {
    Ajustes manuais = eventos 'lazerprev' {quem,valor} (valor negativo reduz), entram no início do mês da data.
    Início = mês do 1º registro de qualquer tipo. Retorno por quem: {lim (só do mês), gasto, prev (saldo anterior), disp = lim+prev, rest = disp-gasto} */
 const proxMes = (m) => (m.slice(5) == "12" ? +m.slice(0, 4) + 1 + "-01" : m.slice(0, 5) + String(+m.slice(5) + 1).padStart(2, "0"));
+/* Saldos (lazer e passagem) pelo que entrou. Começo: 1º evento 'saldoini' {D,T,J,P,modo}; só conta o que vier depois dele.
+   Saldo = inicial + itens das divisões + ajustes - gastos; não zera na virada e pode ficar negativo. */
+const SALDO_ITEM = { D: "ld", T: "lt", J: "ldt", P: "passagem" };
+const saldoIni = (evs) => ativos(evs).filter((e) => e.tipo == "saldoini").sort(porT)[0];
+/* quanto o gasto desconta, por mês: parcelado "cada fatura" desconta só as parcelas cuja fatura já chegou */
+function descontos(e, cards) {
+  const v = e.v,
+    n = v.parcelas || 1,
+    k = cards.get(v.card),
+    m0 = mesDe(e.d);
+  if (v.forma != "credito" || n < 2 || v.abate == "total" || !k) return [[m0, n0(v.valor)]];
+  const atual = parcelas(hoje(), 1, 1, k)[0].venc,
+    agora = mesDe(hoje());
+  let m = m0;
+  return parcelas(e.d, n0(v.valor), n, k).flatMap((p, i) => {
+    if (i) m = proxMes(m);
+    return !i || p.venc <= atual ? [[m > agora && i ? agora : m, p.valor]] : [];
+  });
+}
+function saldos(X, evs, mes, ini) {
+  const A = ativos(evs),
+    cards = new Map(A.filter((e) => e.tipo == "cartaocad").sort(porT).map((e) => [e.v.card, e.v])),
+    o = {};
+  for (const k in SALDO_ITEM) o[k] = { ant: Math.round(n0(ini.v[k]) * 100), lim: 0, gasto: 0, aj: 0 };
+  const soma = (k, m, campo, v) => {
+    const c = Math.round(n0(v) * 100);
+    if (m == mes) o[k][campo] += c;
+    else if (m < mes) o[k].ant += campo == "gasto" ? -c : c;
+  };
+  for (const e of A) {
+    if (porT(e, ini) <= 0) continue;
+    const v = e.v;
+    if ((e.tipo == "dist" || e.tipo == "aporte") && v.itens) for (const k in SALDO_ITEM) soma(k, mesDe(e.d), "lim", v.itens[SALDO_ITEM[k]]);
+    else if (e.tipo == "lazerprev" && o[v.quem]) soma(v.quem, mesDe(e.d), "aj", v.valor);
+    else if (e.tipo == "gasto") {
+      const k = v.categoria == "Passagem" ? "P" : v.categoria != "Mercado" && v.quem != "P" && o[v.quem] ? v.quem : null;
+      if (k) for (const [m, x] of descontos(e, cards)) soma(k, m, "gasto", x);
+    }
+  }
+  const out = {};
+  for (const [k, z] of Object.entries(o)) {
+    const prev = (z.ant + z.aj) / 100;
+    out[k] = { lim: z.lim / 100, gasto: z.gasto / 100, prev, bruto: prev, disp: (z.ant + z.aj + z.lim) / 100, rest: (z.ant + z.aj + z.lim - z.gasto) / 100 };
+  }
+  return out;
+}
 function lazerMes(X, evs, mes) {
+  const ini = saldoIni(evs);
+  if (!ini) return lazerAntigo(X, evs, mes);
+  const s = saldos(X, evs, mes, ini);
+  return { D: s.D, T: s.T, J: s.J };
+}
+function passagemMes(X, evs, mes) {
+  const ini = saldoIni(evs);
+  return ini ? { ...saldos(X, evs, mes, ini).P, previsto: n0(X.orc?.fix?.passagem) } : passagemAntiga(X, evs, mes);
+}
+/* regra anterior: vale enquanto não há saldo inicial e nas contas de caixa do mês */
+function lazerAntigo(X, evs, mes) {
   const L = limiteLazer(X),
     A = ativos(evs),
     K = ["D", "T", "J"],
@@ -1439,7 +1496,7 @@ function lazerMes(X, evs, mes) {
 /* Passagem: o máximo do mês = quanto foi PAGO do fixo "Passagem" (botão Paguei, eventos 'pagou' tipo fixo) + saldo acumulado.
    Gastos com categoria "Passagem" consomem. Mesma regra do lazer: saldo(m+1) = max(0, saldo + ajustes + pago - gasto).
    Ajuste manual = evento 'lazerprev' com quem 'P'. Retorno: {lim (pago no mês), gasto, prev, bruto, disp, rest} */
-function passagemMes(X, evs, mes) {
+function passagemAntiga(X, evs, mes) {
   const A = ativos(evs),
     pm = {},
     gm = {},
@@ -1516,7 +1573,7 @@ function conquistas(X, evs, perfil) {
     ms.some((m) => {
       if (m == mh && hoje().slice(8) < "25") return false;
       const z = lazerMes(X, evs, m)[q(perfil)];
-      return z.gasto > 0 && z.gasto <= z.lim;
+      return z.gasto > 0 && (saldoIni(evs) ? z.rest >= 0 : z.gasto <= z.lim);
     }),
   );
   return { lista: B, seq: sq };
@@ -1744,6 +1801,9 @@ const CORE_API = {
   sequencia,
   limiteLazer,
   lazerMes,
+  lazerAntigo,
+  passagemAntiga,
+  saldoIni,
   passagemMes,
   mercadoMes,
   conquistas,
@@ -2662,15 +2722,45 @@ const QN = {
 const ABERTO = {};
 let CAS = false,
   TODOS = false;
+/* pede o saldo atual uma única vez; aparelho sem registros começa em zero */
+function V_saldoini(X, mes, Lz, Pz) {
+  if (saldoIni(ST.eventos)) return "";
+  const novo = !A().some((e) => ["gasto", "pagou", "entrada", "dist", "aporte", "lazerprev"].includes(e.tipo)),
+    campo = (k, nome, z) => `<label>${esc(nome)} (R$)<input id="si-${k}" inputmode="decimal" value="${String(novo ? 0 : Math.round(z.rest * 100) / 100).replace(".", ",")}"></label>`;
+  return `<div class="c" id="d-ini"><h2>Confira seus saldos</h2><small>Agora lazer e passagem só crescem com o que entrar. Informe quanto cada um tem hoje.</small>${campo("D", solo() ? "Lazer" : "Lazer de " + nomeP(0), Lz.D)}${solo() ? "" : campo("T", "Lazer de " + nomeP(1), Lz.T) + campo("J", "Lazer juntos", Lz.J)}${campo("P", "Passagem", Pz)}<button class="p mt" style="width:100%" data-a="sisalva">Começar com estes saldos</button></div>`;
+}
+function sisalva() {
+  const v = {};
+  for (const k of ["D", "T", "J", "P"]) {
+    const t = ($("#si-" + k)?.value || "0").trim(),
+      neg = /^[-−]/.test(t),
+      n = lerValor(t.replace(/^[-−]/, ""));
+    if (!(n >= 0)) return $("#si-" + k).focus();
+    v[k] = neg ? -n : n;
+  }
+  add("saldoini", "casal", { ...v, modo: "informado" });
+  save();
+  render();
+  festa("Saldos guardados");
+}
+/* parcelas de "cada fatura" que ainda não chegaram: dívida só para acompanhar */
+function V_parcelas() {
+  const l = cxLer().faturas.filter((p) => p.futura).sort((a, b) => (a.venc < b.venc ? -1 : 1));
+  if (!l.length) return "";
+  const desc = (ref) => {
+    const e = A().find((e) => e.id == ref);
+    return e?.v.descricao || e?.v.categoria || "Compra";
+  };
+  return `<div class="c" id="d-parc"><h2>Parcelas a vencer</h2><details class="oi" data-ab="parc"${ABERTO.parc ? " open" : ""}><summary><span class="ol"><span>Total</span><b>${R(l.reduce((s, p) => s + Math.round(p.valor * 100), 0) / 100)}</b></span></summary><div class="od">${l.map((p) => `<div class="r"><span>${esc(desc(p.ref))}<br><small>${br(p.venc)}</small></span><b>${R(p.valor)}</b></div>`).join("")}</div></details></div>`;
+}
 function V_dinheiro() {
   const X = XX(),
     mes = mesDe(dia()),
     Lz = lazerMes(X, ST.eventos, mes),
     Pz = passagemMes(X, ST.eventos, mes),
     Mz = mercadoMes(X, ST.eventos, mes),
-    mostraP = n0(X.orc.fix.passagem) > 0 || Pz.lim > 0 || Pz.prev > 0 || Pz.gasto > 0,
+    mostraP = n0(X.orc.fix.passagem) > 0 || Pz.lim > 0 || Pz.prev != 0 || Pz.gasto > 0,
     mostraM = Mz.orc > 0 || Mz.gasto > 0,
-    mesN = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"][+mes.slice(5) - 1],
     ult = A()
       .filter((e) => ["gasto", "entrada", "aporte", "pagou", "lazerprev", "dist", "pagfat", "rend", "transf"].includes(e.tipo))
       .reverse();
@@ -2683,20 +2773,22 @@ function V_dinheiro() {
     return `<details class="oi" data-ab="${k}"${ABERTO[k] ? " open" : ""}><summary><span class="col"><span class="ol"><span>${esc(nome)}</span><b class="${z.rest < 0 ? "negc" : ""}">${z.rest >= 0 ? "resta " + R0(z.rest) : "passou " + R0(-z.rest)}</b></span><span class="bar" role="progressbar" aria-label="${esc(aria)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.floor(pc)}"><i style="width:${pc}%"></i></span>${extra}</span></summary><div class="od">${det}</div></details>`;
   };
   const ajuste = (a, k, nome) => `<button data-a="${a}" data-v="${k}" aria-label="Ajustar acumulado: ${esc(nome)}">Ajustar acumulado</button>`,
-    conta = (z, lim) => `<small>${R0(z.gasto)} gasto de ${R0(z.disp)}</small><small>${R0(z.lim)} ${lim}${z.prev > 0 ? ` + ${R0(z.prev)} acumulado` : ""}</small>`,
+    conta = (z, lim) => `<small>${R0(z.gasto)} gasto de ${R0(z.disp)}</small><small>${R0(z.lim)} ${saldoIni(ST.eventos) ? "das divisões no mês" : lim}${z.prev > 0 ? ` + ${R0(z.prev)} ${saldoIni(ST.eventos) ? "de saldo anterior" : "acumulado"}` : z.prev < 0 ? ` − ${R0(-z.prev)} que faltou` : ""}</small>`,
     lazer = (k) => linha(k, nomeL(k), Lz[k], solo() ? "Lazer " + nomeP(0) : "Lazer " + (k == "J" ? "Juntos" : nomeP(k == "D" ? 0 : 1)), conta(Lz[k], "do mês") + ajuste("lzprev", k, nomeL(k)));
-  const cartao = `<div class="c orc" id="d-orc"><h2>Orçamento de ${mesN}</h2>${vis.map(lazer).join("")}${
-    mostraP ? linha("P", "Passagem", Pz, "Passagem", conta(Pz, "pago no mês") + ajuste("pzprev", "P", "passagem"), Pz.lim > 0 || Pz.prev > 0 ? "" : "<small>Marque Passagem em “Paguei” para definir o valor do mês.</small>") : ""
+  const cartao = `<div class="c orc" id="d-orc"><h2>Saldos</h2>${vis.map(lazer).join("")}${
+    mostraP ? linha("P", "Passagem", Pz, "Passagem", conta(Pz, "pago no mês") + ajuste("pzprev", "P", "passagem"), saldoIni(ST.eventos) || Pz.lim > 0 || Pz.prev > 0 ? "" : "<small>Marque Passagem em “Paguei” para definir o valor do mês.</small>") : ""
   }${
     mostraM ? linha("M", "Mercado", { gasto: Mz.gasto, disp: Mz.orc, rest: Mz.rest }, "Mercado", `<small>${R0(Mz.gasto)} gasto de ${R0(Mz.orc)}</small>${Mz.extra > 0 ? `<small>${R0(Mz.compras)} em compras + ${R0(Mz.extra)} fora do planejado</small>` : ""}`) : ""
   }${
     solo() || CAS ? "" : `<details class="oi par" data-ab="par"${ABERTO.par ? " open" : ""}><summary>Ver ${esc(nomeP(outro == "D" ? 0 : 1))}</summary>${lazer(outro)}</details>`
   }</div>`;
   /* caixa do mês = entrou - gastou - guardou; falta = contas do "Paguei" ainda abertas; livre = caixa - falta */
+  const La = lazerAntigo(X, ST.eventos, mes),
+    Pa = passagemAntiga(X, ST.eventos, mes);
   const doMes = A().filter((e) => mesDe(e.d) == mes),
     soma = (t) => doMes.filter((e) => e.tipo == t).reduce((s, e) => s + n0(e.v.valor), 0),
     entrou = soma("entrada"),
-    gastou = Mz.gasto + soma("pagou") + Lz.D.gasto + Lz.T.gasto + Lz.J.gasto + Math.max(0, -Pz.rest),
+    gastou = Mz.gasto + soma("pagou") + La.D.gasto + La.T.gasto + La.J.gasto + Math.max(0, -Pa.rest),
     guardou = soma("aporte"),
     falta = [
       ...X.orc.ass.map((x) => ["assinatura", x[0], assM(x)]),
@@ -2727,10 +2819,17 @@ function V_dinheiro() {
         : e.tipo == "aporte"
           ? ["Guardou", (MET.find((m) => m[0] == e.v.meta) || [, e.v.meta])[1], e.v.valor]
           : ["Pagou", e.v.nome, -e.v.valor];
-  return `<header class="hero" id="d-mes"><h1>Dinheiro</h1><b class="big" id="d-livre">${sg(livre)}</b><small>livre no mês (em caixa menos o que falta pagar)</small><div class="stats"><div><b id="d-caixa">${sg(caixa)}</b><br><small>em caixa no mês</small></div><div><b id="d-falta">${R0(falta)}</b><br><small>falta pagar</small></div></div><small class="fluxo">Entrou ${R0(entrou)}. Gastou ${R0(gastou)}. Guardou ${R0(guardou)}${solo() ? "" : " (casa toda)"}.</small></header>
-<div class="chips" role="group" aria-label="Ir para">${[["d-orc", "Mês"], ["d-lanc", "Lançamentos"], ["sec-ana", "Análise"], ["sec-plan", "Planejar"]].map(([v, t]) => `<button data-a="ir" data-v="${v}">${t}</button>`).join("")}</div>
+  const comCartao = cxLer().cartoes.length > 0 || cxLer().faturas.length > 0,
+    stats = `<div class="stats"><div><b id="d-caixa">${sg(caixa)}</b><br><small>em caixa no mês</small></div><div><b id="d-falta">${R0(falta)}</b><br><small>falta pagar</small></div></div><small class="fluxo">Entrou ${R0(entrou)}. Gastou ${R0(gastou)}. Guardou ${R0(guardou)}${solo() ? "" : " (casa toda)"}.</small>`,
+    topo = comCartao
+      ? `<header id="d-mes"><h1>Dinheiro</h1></header>${V_faturas()}<div class="c hero" id="d-peq">${stats}</div>`
+      : `<header class="hero" id="d-mes"><h1>Dinheiro</h1><b class="big" id="d-livre">${sg(livre)}</b><small>livre no mês (em caixa menos o que falta pagar)</small>${stats}</header>`;
+  return `${topo}
+<div class="chips" role="group" aria-label="Ir para">${[["d-orc", "Saldos"], ["d-lanc", "Lançamentos"], ["sec-ana", "Análise"], ["sec-plan", "Planejar"]].map(([v, t]) => `<button data-a="ir" data-v="${v}">${t}</button>`).join("")}</div>
 <div class="g2 big4"><button class="p" data-a="gastei">+ Gastei</button><button data-a="entrou">+ Entrou</button><button data-a="guardei">+ Guardei</button><button data-a="paguei">Paguei</button></div>
+${V_saldoini(X, mes, Lz, Pz)}
 ${cartao}
+${V_parcelas()}
 ${V_caixas()}
 <div class="c" id="d-lanc"><h2>Últimos lançamentos</h2>${
     (TODOS ? ult : ult.slice(0, 3))
@@ -2754,10 +2853,13 @@ function abreGastei() {
 }
 function telaGastei() {
   sheet(
-    `<h2>Gastei</h2><div id="gq">${segQ(DQ)}</div><label>Valor (R$)<input id="gv" inputmode="decimal" autofocus></label><label>Descrição<input id="gd" maxlength="60" placeholder="ex.: cinema"></label><label>Categoria<select id="gc"><option>Lazer</option><option>Passagem</option><option>Mercado</option><option>Pessoal</option><option>Outros</option></select></label>${cxPagto()}<button class="p mt" style="width:100%" data-a="gsalva">Salvar</button><button data-a="fecha" class="mt" style="width:100%">Cancelar</button>`,
+    `<h2>Gastei</h2><div id="gq">${segQ(DQ)}</div><label>Valor (R$)<input id="gv" inputmode="decimal" autofocus></label><label>Descrição<input id="gd" maxlength="60" placeholder="ex.: cinema"></label><label>Categoria<select id="gc"><option>Lazer</option><option>Passagem</option><option>Mercado</option><option>Pessoal</option><option>Outros</option></select></label>${cxPagto()}<label id="gab" hidden>Descontar do saldo<select id="ga"><option value="fatura">Cada fatura</option><option value="total">Total agora</option></select></label><button class="p mt" style="width:100%" data-a="gsalva">Salvar</button><button data-a="fecha" class="mt" style="width:100%">Cancelar</button>`,
   );
   cxSugere($("#gc").value, DQ);
   $("#gc").onchange = () => cxSugere($("#gc").value, DQ);
+  const ab = () => ($("#gab").hidden = !(cxLido().parcelas > 1));
+  $("#pn")?.addEventListener("input", ab);
+  $("#pf")?.addEventListener("change", ab);
 }
 function gsalva() {
   const v = lerValor($("#gv").value);
@@ -2770,6 +2872,7 @@ function gsalva() {
     descricao: $("#gd").value.trim().slice(0, 60),
     categoria: $("#gc").value,
     ...cxLido(),
+    ...(cxLido().parcelas > 1 ? { abate: $("#ga").value } : {}),
   });
   fecha();
   save();
@@ -2798,14 +2901,16 @@ function telaLzPrev() {
     seg = solo() || P
       ? ""
       : `<div class="seg" role="group" aria-label="Quem">${["D", "T", "J"].map((k) => `<button data-a="quem3" data-v="${k}" class="${LQ == k ? "on" : ""}" aria-pressed="${LQ == k}">${k == "J" ? "Juntos" : esc(nomeP(k == "D" ? 0 : 1))}</button>`).join("")}</div>`;
+  const neg = !!saldoIni(ST.eventos);
   sheet(
-    `<h2>${P ? "Passagem" : "Lazer"} acumulad${P ? "a" : "o"}</h2><small>É o que sobrou ${P ? "da passagem" : "do lazer"} dos meses anteriores e soma ${P ? "ao valor pago no mês" : "ao limite do mês"}. O app calcula sozinho a partir dos seus registros; aqui você corrige o total (por exemplo, para incluir meses de antes do app). Agora está em ${R0(z.prev)}.</small>${seg}<label>Acumulado de meses anteriores (R$)<input id="lv" inputmode="decimal" value="${String(Math.round(z.prev * 100) / 100).replace(".", ",")}" autofocus></label><button class="p mt" style="width:100%" data-a="lzsalva">Salvar</button><button data-a="fecha" class="mt" style="width:100%">Cancelar</button>`,
+    `<h2>${P ? "Passagem" : "Lazer"} acumulad${P ? "a" : "o"}</h2><small>É o que sobrou ${P ? "da passagem" : "do lazer"} dos meses anteriores e soma ao que entrar no mês. O app calcula sozinho a partir dos seus registros; aqui você corrige o total (por exemplo, para incluir meses de antes do app). Agora está em ${R0(z.prev)}.</small>${seg}<label>Acumulado de meses anteriores (R$)<input id="lv" inputmode="decimal" value="${String(Math.round((neg ? Math.abs(z.prev) : z.prev) * 100) / 100).replace(".", ",")}" autofocus></label>${neg ? `<label style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="ln" style="width:24px;height:24px;flex:none"${z.prev < 0 ? " checked" : ""}> Está negativo (faltou dinheiro)</label>` : ""}<button class="p mt" style="width:100%" data-a="lzsalva">Salvar</button><button data-a="fecha" class="mt" style="width:100%">Cancelar</button>`,
   );
 }
 function lzsalva() {
   const t = $("#lv").value.trim(),
-    v = lerValor(t);
-  if (!t || !(v >= 0)) return $("#lv").focus();
+    n = lerValor(t),
+    v = $("#ln")?.checked ? -Math.abs(n) : n;
+  if (!t || !Number.isFinite(v) || (v < 0 && !saldoIni(ST.eventos))) return $("#lv").focus();
   const P = LQ == "P",
     z = P ? passagemMes(XX(), ST.eventos, mesDe(dia())) : lazerMes(XX(), ST.eventos, mesDe(dia()))[LQ],
     delta = Math.round((v - z.bruto) * 100) / 100;
@@ -2838,7 +2943,7 @@ function V_caixas() {
   const soma = (l) => R(l.reduce((s, c) => s + c.saldo, 0)),
     tres = (l) => { const s = l.reduce((t, c) => t + c.saldo, 0), k = l.reduce((t, c) => t + c.comp, 0); return `Guardado ${R(s)}, comprometido ${R(k)}, livre ${R(s - k)}`; },
     bt = (a, v, nome, det) => `<button data-a="${a}" data-v="${esc(v)}" style="width:100%;display:flex;justify-content:space-between;gap:8px;margin-top:6px"><span>${esc(nome)}</span><b>${det}</b></button>`;
-  return `${V_faturas()}<div class="c" id="d-cx"><h2>Caixinhas</h2>${caixas.length ? `<small>${tres(caixas)}</small>` : "<small>Crie uma caixinha ou importe seu arquivo.</small>"}${Object.entries(g)
+  return `<div class="c" id="d-cx"><h2>Caixinhas</h2>${caixas.length ? `<small>${tres(caixas)}</small>` : "<small>Crie uma caixinha ou importe seu arquivo.</small>"}${Object.entries(g)
     .map(([t, l]) => `<details class="oi" data-ab="cx${esc(t)}"${ABERTO["cx" + t] ? " open" : ""}><summary><span class="ol"><span>${esc(t)}</span><b>${soma(l)}</b></span></summary><div class="od"><small>${tres(l)}</small>${l.map((c) => bt("cxed", c.cx, c.nome, R(c.saldo - c.comp) + " livre</b><br><small>guardado " + R(c.saldo) + ", comprometido " + R(c.comp) + "</small><b>" + (c.meta && XX().alvos?.[c.meta] ? "meta " + R(XX().alvos[c.meta]) : ""))).join("")}</div></details>`)
     .join("")}${cartoes.map((k) => bt("cxcard", k.card, "Cartão " + k.nome, `fecha ${k.fech}, vence ${k.venc}`)).join("")}<div class="g2 mt"><button data-a="cxed" data-v="">+ Caixinha</button><button data-a="cxcard" data-v="">+ Cartão</button></div>${caixas.length > 1 ? '<button data-a="cxtr" class="mt" style="width:100%">Transferir entre caixinhas</button>' : ""}<button data-a="cximp" class="mt" style="width:100%">Importar caixinhas</button></div>`;
 }
@@ -3080,25 +3185,66 @@ function cxAviso() {
     .map((f) => `<div class="c" role="alert"><b class="negc">Fatura ${esc(f.nome)}: ${R(f.total)}, ${cxPrazo(f.dias)}</b></div>`)
     .join("");
 }
+/* data de fechamento da fatura que vence em "venc" */
+function cxFechamento(venc, k) {
+  const [a, m] = venc.split("-").map(Number),
+    d = new Date(Date.UTC(a, m - 1 - (k.venc > k.fech ? 0 : 1), 1)),
+    ult = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  return d.toISOString().slice(0, 8) + String(Math.min(k.fech, ult)).padStart(2, "0");
+}
+/* já guardado: a fatura que vence antes usa o saldo da caixinha primeiro, sem contar o mesmo dinheiro duas vezes */
+function cxCobertura() {
+  const sobra = {};
+  for (const c of cxLer().caixas) sobra[c.cx] = Math.max(0, Math.round(c.saldo * 100));
+  return cxFaturas().map((f) => {
+    const q = {};
+    for (const p of f.itens) q[p.cx] = (q[p.cx] || 0) + Math.round(p.valor * 100);
+    let tem = 0;
+    const por = Object.entries(q).map(([cx, n]) => {
+      const g = Math.min(sobra[cx] || 0, n);
+      sobra[cx] = (sobra[cx] || 0) - g;
+      tem += g;
+      return { cx, total: n / 100, guardado: g / 100 };
+    });
+    return { ...f, por, guardado: tem / 100, falta: (Math.round(f.total * 100) - tem) / 100 };
+  });
+}
+/* por cartão: as já fechadas e a próxima ficam à vista; as demais são futuras */
+function cxSeparaFaturas(l, cartoes, hj) {
+  const aberta = new Set(),
+    agora = [],
+    depois = [];
+  for (const f of l) {
+    const k = cartoes.find((c) => c.card == f.card),
+      fechou = !k || cxFechamento(f.venc, k) < hj;
+    (fechou || !aberta.has(f.card) ? agora : depois).push(f);
+    if (!fechou) aberta.add(f.card);
+  }
+  return { agora, depois };
+}
+/* topo da aba Dinheiro: um bloco por fatura não paga; as futuras ficam recolhidas */
 function V_faturas() {
-  const l = cxFaturas();
-  if (!l.length) return "";
-  const cx = cxLer().caixas;
-  return `${cxAviso()}<div class="c" id="d-fat"><h2>Faturas em aberto</h2>${l
-    .map((f) => {
-      const q = {},
-        b = {};
-      for (const p of f.itens) q[p.cx] = (q[p.cx] || 0) + Math.round(p.valor * 100);
-      for (const [id, n] of Object.entries(q)) {
-        const c = cx.find((c) => c.cx == id) || { nome: "Caixinha arquivada", banco: "", saldo: 0 };
-        (b[c.banco] ||= []).push([c, n / 100]);
-      }
-      const k = f.venc + "|" + f.card;
-      return `<details class="oi" data-ab="f${esc(k)}"${ABERTO["f" + k] ? " open" : ""}><summary><span class="ol"><span>${esc(f.nome)} ${br(f.venc)}</span><b>${R(f.total)}</b></span></summary><div class="od"><small>Retirar para pagar (${cxPrazo(f.dias)}):</small>${Object.entries(b)
-        .map(([banco, x]) => `<small><b>${esc(banco)}: ${R(x.reduce((s, y) => s + y[1], 0))}</b></small>${x.map(([c, n]) => `<div class="r"><span>${esc(c.nome)}${n > c.saldo ? `<br><small class="negc">guardado só ${R(c.saldo)}</small>` : ""}</span><b>${R(n)}</b></div>`).join("")}`)
-        .join("")}<button class="p mt" data-a="cxpaga" data-v="${esc(k)}">Paguei a fatura</button></div></details>`;
-    })
-    .join("")}</div>`;
+  const l = cxCobertura(),
+    { caixas, cartoes } = cxLer();
+  if (!l.length) return `<div class="c" id="d-fat"><h2>Faturas</h2><small>Nenhuma fatura em aberto.</small></div>`;
+  const { agora, depois } = cxSeparaFaturas(l, cartoes, dia()),
+    bloco = (f, i) => {
+      const k = f.venc + "|" + f.card,
+        card = cartoes.find((c) => c.card == f.card);
+      return `<div class="c fat"${i ? "" : ' id="d-fat"'}><h2>Fatura ${esc(f.nome)}</h2><b class="big">${R(f.total)}</b><small style="display:block">${card ? `Fecha ${br(cxFechamento(f.venc, card))} · ` : ""}vence ${br(f.venc)}</small>${f.dias <= 5 ? `<b class="negc" role="alert">${cxPrazo(f.dias)}</b>` : ""}<div class="r"><span>Já guardado</span><b>${R(f.guardado)}</b></div><div class="r"><span>Falta guardar</span><b class="${f.falta > 0 ? "negc" : "pos"}">${R(f.falta)}</b></div><details class="oi" data-ab="f${esc(k)}"${ABERTO["f" + k] ? " open" : ""}><summary><span class="ol"><span>Por caixinha</span></span></summary><div class="od">${f.por
+        .map((p) => {
+          const c = caixas.find((c) => c.cx == p.cx);
+          return `<div class="r"><span>${esc(c ? c.nome + " · " + c.banco : "Caixinha arquivada")}<br><small>guardado ${R(p.guardado)}</small></span><b>${R(p.total)}</b></div>`;
+        })
+        .join("")}</div></details><button class="p mt" style="width:100%" data-a="cxpaga" data-v="${esc(k)}">Paguei a fatura</button></div>`;
+    };
+  const resto = depois.reduce((s, f) => s + Math.round(f.total * 100), 0) / 100;
+  return (
+    agora.map(bloco).join("") +
+    (depois.length
+      ? `<details class="c" data-ab="ffut"${ABERTO.ffut ? " open" : ""}><summary style="min-height:44px">Próximas faturas (${depois.length}) · ${R(resto)}</summary>${depois.map((f) => bloco(f, 1)).join("")}</details>`
+      : "")
+  );
 }
 const cxNome = (id) => cxLer().caixas.find((c) => c.cx == id)?.nome || "Caixinha arquivada";
 /* ---------- PDF de lançamentos (gerador próprio, offline) ---------- */
@@ -3607,6 +3753,7 @@ LST("click", (e) => {
   } else if (a == "fin") fin();
   else if (a == "gastei") abreGastei();
   else if (a.startsWith("cx")) cxAcao(a, d.v);
+  else if (a == "sisalva") sisalva();
   else if (a == "lzprev") abreLzPrev(d.v);
   else if (a == "pzprev") abrePzPrev();
   else if (a == "quem3") {
