@@ -1,4 +1,4 @@
-const C='painel-inicio-1',F=['./','config.js','xlsx.js','manifest.json','icon-192.png','icon-512.png','cotidiano/','nave-mae/','configurador/'],OLD=['cotidiano', 'nave-mae', 'configurador'];
+const C='painel-181c4aa7',F=['./','config.js','xlsx.js','manifest.json','icon-192.png','icon-512.png','cotidiano/','nave-mae/','configurador/'],OLD=['cotidiano', 'nave-mae', 'configurador'];
 addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(u=>new Request(u,{cache:'reload'})))).then(()=>skipWaiting()))});
 addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!=C&&(x.startsWith('painel-')||OLD.some(s=>x.startsWith(s+'-')))).map(x=>caches.delete(x)))).then(()=>clients.claim()))});
 addEventListener('fetch',e=>{if(e.request.method!='GET')return;e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(r=>{const n=fetch(e.request).then(x=>{if(x.ok)caches.open(C).then(c=>c.put(e.request,x.clone()));return x}).catch(()=>r);return r||n}))});
