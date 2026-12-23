@@ -760,12 +760,31 @@ function menuDia(snap, evs, perfil, d, soPadrao) {
     }
   return m;
 }
+/* pesagens podem ser diárias: cada semana vale a média dos dias (a última de cada dia) e só entra nos cálculos depois de 7 dias */
+function semanasPeso(evs, perfil) {
+  const m = new Map();
+  for (const e of evs.filter((e) => e.tipo == "peso" && e.perfil == perfil).sort(porT)) {
+    const s = m.get(e.v.semana) || { w: e.v.semana, ini: e.d, fim: e.d, kg: {}, cm: null };
+    if (e.d < s.ini) s.ini = e.d;
+    if (e.d > s.fim) s.fim = e.d;
+    if (e.v.kg) s.kg[e.d] = e.v.kg;
+    if (e.v.cintura) s.cm = e.v.cintura;
+    m.set(e.v.semana, s);
+  }
+  return [...m.values()]
+    .sort((a, b) => a.w - b.w)
+    .map((s) => {
+      const k = Object.values(s.kg);
+      return { ...s, n: k.length, p: k.length ? +(k.reduce((t, x) => t + x, 0) / k.length).toFixed(2) : null, aberta: diasEntre(s.ini, hoje()) < 7 };
+    });
+}
 function logPeso(snap, evs, perfil) {
   const m = new Map();
   ((snap.log || [])[perfil] || []).forEach((x) => m.set(x.w, { ...x }));
-  for (const e of evs.filter((e) => e.tipo == "peso" && e.perfil == perfil).sort(porT)) {
-    const o = m.get(e.v.semana) || { w: e.v.semana };
-    m.set(e.v.semana, { ...o, w: e.v.semana, p: e.v.kg || o.p, cm: e.v.cintura || o.cm, d: e.d });
+  for (const s of semanasPeso(evs, perfil)) {
+    if (s.aberta) continue;
+    const o = m.get(s.w) || { w: s.w };
+    m.set(s.w, { ...o, w: s.w, p: s.p || o.p, cm: s.cm || o.cm, d: s.fim });
   }
   return [...m.values()].sort((a, b) => a.w - b.w);
 }
@@ -2187,19 +2206,24 @@ ${
   const fe = A().find((e) => e.tipo == "fora" && e.perfil == perfil && e.d == d);
   return `<button data-a="foracasa" aria-pressed="${!!fe}">${fe ? "✓ Fora de casa hoje (desfazer)" : "Comi fora de casa hoje"}</button>`;
 })()}</div>${A().some((e) => e.tipo == "fora" && e.perfil == perfil && e.d == d) ? "<small>Hoje não baixa o estoque da casa; as refeições contam normalmente na dieta.</small>" : ""}
-<div class="c"><h2>Peso da semana</h2>${pesoCard(X)}</div>`;
+<div class="c"><h2>Peso</h2>${pesoCard(X)}</div>`;
 }
 function pesoCard(X) {
   const L = X.log.filter((x) => x.p),
     u = L[L.length - 1],
+    S = semanasPeso(A(), perfil),
+    s = S[S.length - 1],
+    ab = s && s.aberta ? s : null,
+    ult = A().filter((e) => e.tipo == "peso" && e.perfil == perfil && e.v.kg).sort(porT).pop(),
     w = semanaPeso(X);
-  return `<small>${u ? `Último: ${f(u.p, 1)} kg${u.cm ? ` · cintura ${f(u.cm, 1)} cm` : ""} (semana ${u.w}${u.d ? ", " + br(u.d) : ""})` : "Ainda sem registros."} Agora: semana ${w}.</small><div class="f mt"><label>Peso (kg)<input id="pk" inputmode="decimal" placeholder="${u ? f(u.p, 1) : "0,0"}"></label><label>Cintura (cm, opcional)<input id="pc" inputmode="decimal"></label></div><button class="p mt" style="width:100%" data-a="peso">Registrar peso</button>`;
+  return `<small>${ult ? `Última pesagem: ${f(ult.v.kg, 1)} kg (${br(ult.d)}).` : "Ainda sem pesagens."} ${u ? `Última semana fechada: ${u.w}, ${f(u.p, 1)} kg${u.cm ? ` · cintura ${f(u.cm, 1)} cm` : ""}.` : "Nenhuma semana fechada ainda."}</small><p><small>${ab && ab.p ? `Semana ${w}: dia ${diasEntre(ab.ini, dia()) + 1} de 7, ${ab.n} ${ab.n == 1 ? "pesagem" : "pesagens"}, média parcial ${f(ab.p, 1)} kg. Entra nos cálculos em ${br(addD(ab.ini, 7))}.` : `A próxima pesagem começa a semana ${w}.`}</small></p><div class="f mt"><label>Peso de hoje (kg)<input id="pk" inputmode="decimal" placeholder="${ult ? f(ult.v.kg, 1) : "0,0"}"></label><label>Cintura (cm, opcional)<input id="pc" inputmode="decimal"></label></div><button class="p mt" style="width:100%" data-a="peso">Registrar peso</button>`;
 }
 function semanaPeso(X) {
-  const L = X.log.filter((x) => x.w >= 0 && x.p);
-  if (!L.length) return 1;
-  const u = L[L.length - 1];
-  return u.d && diasEntre(u.d, dia()) < 6 ? u.w : u.w + 1;
+  const S = semanasPeso(A(), perfil),
+    s = S[S.length - 1],
+    base = Math.max(0, ...X.log.filter((x) => x.p).map((x) => x.w));
+  if (s && s.w >= base) return s.aberta ? s.w : s.w + 1;
+  return base + 1;
 }
 function acaoComi(m) {
   const { c } = progresso(),
