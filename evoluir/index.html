@@ -104,7 +104,8 @@ Hoje(){
  ${open_.length>lim?`<small>Mais ${open_.length-lim} aguardando. ${open_.length>7?'A lista está grande: vale excluir ou adiar o que perdeu importância.':''}</small>`:''}
  ${novo('acao','Nova ação',`<div class="box">${inp('tk','Nova ação')}${btn('addtask','Adicionar ação','','go')}</div>`)}
  <h2>Hábitos</h2>${list(hb,h=>{const n=Object.keys(h.log).filter(week).length;return '<div class="habito">'+check('habit',h.id,h.log[t],m==='Mínimo'&&h.min?h.min:h.name,`<small>${n}/7</small>${del('habits',h.id)}`)+`<p><small>${away&&h.why?'Por que importa: '+esc(h.why)+'. ':''}${h.cue?'Quando: '+esc(h.cue)+'. ':''}${h.min?'Versão mínima (também conta): '+esc(h.min)+'. ':''}${h.plan?'Se atrapalhar: '+esc(h.plan)+'.':''}${h.joy?' Junto com: '+esc(h.joy)+'.':''} Dia ${Math.round((Date.parse(t)-Date.parse(h.at))/864e5)+1}.${!n&&h.at<day(-7)?' Parado há uma semana: ajuste em Revisão.':''}</small></p></div>`},'Comece com um só hábito, bem pequeno.')}
- ${S.habits.length<3?novo('habito','Novo hábito',`<div class="box">${inp('hb','Novo hábito')}${inp('hg','Quando? Ex.: depois do café')}${inp('hm','Versão mínima. Ex.: calçar o tênis')}${inp('hp','Se algo atrapalhar, vou...')}${inp('hw','Por que isso importa para você?')}${inp('hj','Junto com algo de que gosto. Ex.: ouvindo música')}${btn('addhabit','Adicionar hábito','','go')}</div>`,!S.habits.length):'<small>Três hábitos já bastam. Consolide estes antes de começar outro.</small>'}`},
+ ${S.habits.length<3?novo('habito','Novo hábito',`<div class="box">${inp('hb','Novo hábito')}${inp('hg','Quando? Ex.: depois do café')}${inp('hm','Versão mínima. Ex.: calçar o tênis')}${inp('hp','Se algo atrapalhar, vou...')}${inp('hw','Por que isso importa para você?')}${inp('hj','Junto com algo de que gosto. Ex.: ouvindo música')}${btn('addhabit','Adicionar hábito','','go')}</div>`,!S.habits.length):'<small>Três hábitos já bastam. Consolide estes antes de começar outro.</small>'}
+ <p style="margin-top:26px">${btn('cartao','Gerar cartão para o WhatsApp','','go')}</p>`},
 Saúde(){return `<h1>Saúde</h1><div class="box">${sel('hc',['Movimento','Alimentação','Sono','Cuidados'])}${area('ht','O que você quer registrar?')}${btn('addhealth','Registrar','','go')}</div>
  <h2>Histórico</h2>${list(S.health.slice(0,40),x=>`<div class="item"><span>${esc(x.text)}<br><small>${x.cat}, ${br(x.date)}</small></span>${del('health',x.id)}</div>`,'Seu primeiro registro aparece aqui.')}`},
 Aprender(){const due=S.study.filter(x=>x.next&&x.next<=day());
@@ -127,6 +128,42 @@ Revisão(){const q=['O que atrapalhou?','O que vou ajustar?'];V.q=q;
  <h2>Histórico</h2>${list(S.reviews,r=>`<div class="box"><details><summary>${r.type}, ${br(r.date)}</summary>${r.a.map((a,i)=>a?`<p><small>${(r.q||OLD)[i]}</small><br>${esc(a)}</p>`:'').join('')}</details>${del('reviews',r.id)}</div>`,'Suas revisões ficam aqui.')}
  <h2>Backup</h2><div class="box"><p class="mu">Gere o texto, copie e guarde em local seguro. Para restaurar, cole-o aqui. Restaurar substitui os dados atuais.</p>${area('bk','Texto do backup')}<div class="row">${btn('export','Gerar backup')}${btn('import',arm==='imp'?'Confirmar substituição':'Restaurar')}</div></div>`}
 };
+function cartao(){
+ const t=day(),m=mode(),lim={Mínimo:1,Normal:3,Intensivo:6}[m];
+ const sec=[['Prioridade do dia',S.prio?[[S.prio.t,!!S.prio.done]]:[]],
+  ['Tarefas de hoje',recHoje().map(r=>[r.t,!!r.log[t]])],
+  ['Pequenas ações',[...S.tasks.filter(x=>x.done===t),...S.tasks.filter(x=>!x.done&&x.hide!==t).slice(0,lim)].map(x=>[x.t,!!x.done])],
+  ['Hábitos',S.habits.map(h=>[m==='Mínimo'&&h.min?h.min:h.name,!!h.log[t]])]].filter(x=>x[1].length);
+ const all=sec.flatMap(x=>x[1]),ok=all.filter(x=>x[1]).length;
+ if(!all.length){msg='Adicione algo ao seu dia para gerar o cartão.';keep();scrollTo(0,0);return}
+ const c=document.createElement('canvas'),g=c.getContext('2d'),F=(w,n)=>g.font=`${w} ${n}px Figtree,system-ui,sans-serif`;
+ c.width=1080;F(600,38);
+ const wrap=s=>{const l=[''];for(let w of s.split(/\s+/)){const i=l.length-1,j=l[i]?l[i]+' '+w:w;if(g.measureText(j).width<=850)l[i]=j;else{if(l[i])l.push('');while(g.measureText(w).width>850){let n=w.length;while(g.measureText(w.slice(0,n)).width>850)n--;l[l.length-1]=w.slice(0,n);l.push('');w=w.slice(n)}l[l.length-1]=w}}return l};
+ const linhas=sec.map(([n,a])=>[n,a.map(([x,f])=>[wrap(x),f])]);
+ c.height=Math.max(1080,430+linhas.reduce((h,[,a])=>h+90+a.reduce((q,[l])=>q+l.length*48+54,0),0));
+ const txt=(s,x,y,cor,w,n)=>{F(w,n);g.fillStyle=cor;g.fillText(s,x,y)};
+ g.fillStyle='#0d1524';g.fillRect(0,0,1080,c.height);
+ txt('Meus planos para hoje',70,120,'#fff',800,64);
+ txt(new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}),70,175,'#98a3b8',400,36);
+ txt(`${ok} de ${all.length} cumpridos`,70,250,'#e7c57d',700,44);
+ g.fillStyle='#2a354b';g.fillRect(70,280,940,16);g.fillStyle='#d0ab62';g.fillRect(70,280,940*ok/all.length,16);
+ let y=380;
+ for(const[n,a]of linhas){txt(n,70,y,'#d0ab62',700,34);y+=40;
+  for(const[l,f]of a){g.beginPath();g.arc(94,y+32,22,0,7);g.lineWidth=4;g.strokeStyle=f?'#d0ab62':'#98a3b8';g.fillStyle='#d0ab62';f?g.fill():g.stroke();
+   if(f)txt('✓',80,y+45,'#14100a',800,34);
+   l.forEach((s,i)=>txt(s,140,y+44+i*48,'#e9e7e1',600,38));
+   txt(f?'Cumprido':'Ainda não cumprido',140,y+l.length*48+32,f?'#d0ab62':'#98a3b8',400,28);y+=l.length*48+54}
+  y+=50}
+ c.toBlob(b=>mostra(b,t),'image/png');
+}
+function mostra(b,t){
+ const nome=`meu-dia-${t}.png`,url=URL.createObjectURL(b),f=new File([b],nome,{type:'image/png'}),pode=!!navigator.canShare?.({files:[f]});
+ const d=document.createElement('dialog');d.style.cssText='width:min(92vw,420px);max-height:90vh;background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:20px';
+ d.innerHTML=`<img src="${url}" alt="Cartão com os planos de hoje" style="width:100%;border-radius:12px"><div class="row">${pode?'<button class="go" id="env">Enviar</button>':''}<a href="${url}" download="${nome}" style="color:var(--gt);padding:10px">Baixar imagem</a><button id="fec">Fechar</button></div>`;
+ document.body.append(d);d.showModal();
+ d.querySelector('#fec').onclick=()=>d.close();d.onclose=()=>{URL.revokeObjectURL(url);d.remove()};
+ if(pode)d.querySelector('#env').onclick=()=>navigator.share({files:[f]}).catch(()=>{});
+}
 function render(){$('m').innerHTML=focusBox()+(warn||msg?`<div class="box" role="status">${warn||msg}</div>`:'')+V[tab]();
  $('n').innerHTML=['Hoje','Projetos','Revisão'].map(x=>btn('tab',x,x,x===tab?'on':'')).join('')}
 
@@ -134,6 +171,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('[data-a]');if(!b)return;
  const a=b.dataset.a,id=b.dataset.id,t=day(),p=S.projects.find(x=>x.id===id.split(':')[0]),by=l=>S[l].find(x=>x.id===id);
  msg='';
+ if(a==='cartao'){cartao();return}
  if(a==='tab'){tab=id;arm=null;render();scrollTo(0,0);return}
  if(a==='open')open=open===id?null:id;
  else if(a==='del'){const[l,i]=id.split(':');if(arm!==i){arm=i;return keep()}S[l]=S[l].filter(x=>x.id!==i);arm=null}
