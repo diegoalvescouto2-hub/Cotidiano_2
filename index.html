@@ -5558,15 +5558,22 @@ const atualiza = () =>!ON()?0:
   });
 /* ---------- CARDÁPIO ---------- */
 /* custo de cada cardápio no período de compras, já com a frequência de cada um */
+const CDIAS = [
+  [7, "7 dias"],
+  [15, "15 dias"],
+  [30, "Mês"],
+];
 function custoPeriodo(X) {
-  const N = SN().names,
+  const salvo = +lsGet("configurador-custo-dias"),
+    dias = CDIAS.some((x) => x[0] == salvo) ? salvo : 7,
+    N = SN().names,
     L = (solo() ? [0] : [0, 1]).map((i) => {
       const fr = X.freq[i] ?? 1,
         t = sum(X, X.menus[i]);
-      return { n: N[i], v: t.c * X.days * fr, sem: t.sem, fr };
+      return { n: N[i], v: t.c * dias * fr, sem: t.sem, fr };
     }),
     linha = (n, v, nota) => `<div class="r"><span>${n}${nota ? `<br><small>${nota}</small>` : ""}</span><b>${R(v)}</b></div>`;
-  return `<div class="c" id="custop"><h2>Custo em ${f(X.days)} dias</h2>${L.map((x) => linha(esc(x.n), x.v, [x.fr != 1 ? `frequência ${f(x.fr * 100)}%` : "", x.sem ? `${x.sem} sem preço (total incompleto)` : ""].filter(Boolean).join(" · "))).join("")}${L.length > 1 ? linha("<b>Os dois juntos</b>", L[0].v + L[1].v) : ""}</div>`;
+  return `<div class="c" id="custop"><h2>Custo ${dias == 30 ? "no mês (30 dias)" : `em ${dias} dias`}</h2><div class="seg" role="group" aria-label="Período do custo">${CDIAS.map(([d, t]) => `<button data-a="cdias" data-v="${d}" class="${d == dias ? "on" : ""}" aria-pressed="${d == dias}">${t}</button>`).join("")}</div>${L.map((x) => linha(esc(x.n), x.v, [x.fr != 1 ? `frequência ${f(x.fr * 100)}%` : "", x.sem ? `${x.sem} sem preço (total incompleto)` : ""].filter(Boolean).join(" · "))).join("")}${L.length > 1 ? linha("<b>Os dois juntos</b>", L[0].v + L[1].v) : ""}</div>`;
 }
 function V_cardapio() {
   const X = XX(),
@@ -6374,6 +6381,9 @@ LST("click", (e) => {
     MN().splice(cur.i, 1);
     fecha();
     save();
+  } else if (a == "cdias") {
+    lsSet("configurador-custo-dias", d.v);
+    render();
   } else if (a == "copy") {
     const o = 1 - pf;
     sheet(
