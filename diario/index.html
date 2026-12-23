@@ -43,6 +43,7 @@ function collect(){
  const all=new Set([today(),...Object.keys(dias)]);
  if(e){(e.habits||[]).forEach(h=>Object.keys(h.log||{}).forEach(d=>(at(d).hab=at(d).hab||[]).push(h.name)));
   (e.tasks||[]).forEach(t=>t.done&&(at(t.done).acoes=(at(t.done).acoes||0)+1));
+  (e.rec||[]).forEach(r=>Object.keys(r.log||{}).forEach(d=>at(d).acoes=(at(d).acoes||0)+1));
   if(e.prio&&e.prio.done)at(e.prio.done).prio=e.prio.t;
   (e.projects||[]).forEach(p=>{const em=d=>{const g=at(d);g.proj=g.proj||[];let x=g.proj.find(x=>x.id===p.id);if(!x)g.proj.push(x={id:p.id,n:p.name,min:0,et:[]});return x};
    (p.log||[]).forEach(l=>{const n=+l.min||0;em(l.date).min+=n;at(l.date).min=(at(l.date).min||0)+n});

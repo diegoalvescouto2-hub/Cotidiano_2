@@ -59,7 +59,7 @@ const K='evoluir1',$=i=>document.getElementById(i),uid=()=>Date.now().toString(3
 const day=(o=0)=>{const d=new Date();d.setDate(d.getDate()+o);return d.toLocaleDateString('sv')};
 const br=s=>s.split('-').reverse().join('/');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const blank=()=>({mode:{},prio:null,tasks:[],habits:[],health:[],study:[],projects:[],ideas:[],reviews:[],mods:[],last:null});
+const blank=()=>({mode:{},prio:null,tasks:[],rec:[],habits:[],health:[],study:[],projects:[],ideas:[],reviews:[],mods:[],last:null});
 let S=blank(),tab='Hoje',open=null,msg='',arm=null,ex=null,warn='';
 const OLD=['O que consegui realizar?','O que ficou pendente?','O que me atrapalhou?','O que funcionou bem?','O que gostaria de melhorar?','Qual deve ser meu próximo passo?'];
 try{const r=localStorage.getItem(K);if(r)S={...S,...JSON.parse(r)}}catch(e){warn='Não foi possível ler os dados salvos neste navegador.'}
@@ -80,6 +80,8 @@ const aberto={};
 const novo=(k,titulo,corpo,ja)=>`<details class="novo" data-k="${k}" ${aberto[k]??ja?'open':''}><summary>${titulo}</summary>${corpo}</details>`;
 document.addEventListener('toggle',e=>{const k=e.target.dataset?.k;if(k)aberto[k]=e.target.open},true);
 const week=d=>d>=day(-6);
+const DIAS=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'],dsel=new Set();
+const recHoje=()=>S.rec.filter(r=>r.days.includes(new Date().getDay()));
 
 const V={
 Hoje(){
@@ -87,14 +89,17 @@ Hoje(){
   return `<h1>Dia difícil</h1><p class="mu">Só uma coisa, bem pequena.</p><div class="box prio">${did?'Você fez um passo hoje. Isso basta.':h?check('habit',h.id,false,h.min||h.name+' (só por 2 minutos)')+(h.why?`<p><small>Por que importa: ${esc(h.why)}</small></p>`:'')+(h.plan?`<small>Se atrapalhar: ${esc(h.plan)}</small>`:''):'Adicione um hábito na tela completa.'}</div>${btn('hard','Voltar à tela completa')}`}
  const m=mode(),t=day(),p=S.prio,open_=S.tasks.filter(x=>!x.done&&x.hide!==t),lim={Mínimo:1,Normal:3,Intensivo:6}[m];
  const vis=[...S.tasks.filter(x=>x.done===t),...open_.slice(0,lim)];
- const hb=S.habits;
- const total=(p?1:0)+vis.length+hb.length,ok=(p?.done?1:0)+vis.filter(x=>x.done).length+hb.filter(h=>h.log[t]).length;
+ const hb=S.habits,rc=recHoje();
+ const total=(p?1:0)+rc.length+vis.length+hb.length,ok=(p?.done?1:0)+rc.filter(r=>r.log[t]).length+vis.filter(x=>x.done).length+hb.filter(h=>h.log[t]).length;
  return `<div class="hero"><h1>Hoje</h1><p class="mu">${new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})}</p>
  <span class="rot">Prioridade do dia</span>${p?check('prio','',p.done,p.t,btn('noprio','Trocar','','x')):inp('pr','O que mais merece sua atenção?')+`<div class="row">${btn('setprio','Definir','','go')}${btn('suggest','Sugerir')}</div>`}
  <div class="steps" aria-hidden="true">${Array.from({length:total},(_,i)=>`<i class="${i<ok?'f':''}"></i>`).join('')}</div><small>${total?`${ok} de ${total}. Cada passo conta.`:'Comece adicionando uma ação ou um hábito.'}</small><br>${btn('hard','Hoje está difícil','','dif')}</div>
  ${away?'<div class="box">Que bom ter você de volta. Não há nada para compensar: escolha só um pequeno passo.</div>':''}
  <div class="seg">${['Mínimo','Normal','Intensivo'].map(x=>btn('mode',x,x,x===m?'on':'')).join('')}</div>
  ${S.habits.some(h=>!away&&h.at<day(-1)&&!h.log[day(-1)]&&!h.log[t])?'<div class="box">Ontem ficou algo para trás, e tudo bem. Um dia perdido não apaga o que você construiu. Fale consigo como falaria com um amigo e recomece pela versão mínima.</div>':''}
+ <h2>Tarefas de hoje</h2>${list(rc,r=>check('rec',r.id,r.log[t],r.t),S.rec.length?'Nenhuma tarefa programada para hoje.':'Cadastre o que se repete na semana e ele aparece aqui no dia certo.')}
+ ${novo('rec','Nova tarefa da semana',`<div class="box">${inp('rc','Tarefa. Ex.: lavar roupa')}<p><small>Repetir em</small></p><div class="row">${DIAS.map((d,i)=>`<button class="${dsel.has(i)?'on':''}" aria-pressed="${dsel.has(i)}" data-a="rday" data-id="${i}">${d}</button>`).join('')}</div>${btn('addrec','Adicionar tarefa','','go')}</div>`)}
+ ${S.rec.length?novo('semana','Ver a semana toda',`<div class="box">${[1,2,3,4,5,6,0].map(i=>{const l=S.rec.filter(r=>r.days.includes(i));return l.length?`<p><b>${DIAS[i]}</b><br>${l.map(r=>esc(r.t)).join('<br>')}</p>`:''}).join('')}<h3>Excluir tarefa</h3>${S.rec.map(r=>`<div class="item"><span>${esc(r.t)}<br><small>${r.days.map(i=>DIAS[i]).join(', ')}</small></span>${del('rec',r.id)}</div>`).join('')}</div>`):''}
  <h2>Pequenas ações</h2>${list(vis,x=>check('task',x.id,x.done,x.t,(x.done?'':btn('later','Amanhã',x.id,'x'))+del('tasks',x.id)),'Nenhuma ação pendente.')}
  ${open_.length>lim?`<small>Mais ${open_.length-lim} aguardando. ${open_.length>7?'A lista está grande: vale excluir ou adiar o que perdeu importância.':''}</small>`:''}
  ${novo('acao','Nova ação',`<div class="box">${inp('tk','Nova ação')}${btn('addtask','Adicionar ação','','go')}</div>`)}
@@ -115,7 +120,7 @@ Projetos(){return `<h1>Projetos</h1>${list(S.projects,p=>{const n=p.steps.filter
  ${novo('projeto','Novo projeto',`<div class="box">${inp('pn','Nome')}${inp('pd','Descrição')}${inp('pg','Objetivo')}${inp('pw','Por que isso importa para você?')}${inp('px','Próxima ação')}${btn('addproj','Criar projeto','','go')}</div>`,!S.projects.length)}`},
 Revisão(){const q=['O que atrapalhou?','O que vou ajustar?'];V.q=q;
  const sum=a=>a.filter(x=>week(x.date)).reduce((s,x)=>s+(+x.min||0),0);
- return `<h1>Revisão</h1><h2>Últimos 7 dias</h2><div class="box"><p>${S.tasks.filter(x=>x.done&&week(x.done)).length} ações concluídas</p><p>${S.habits.reduce((a,h)=>a+Object.keys(h.log).filter(week).length,0)} marcações de hábitos</p><p>${sum(S.projects.flatMap(p=>p.log))} min em projetos</p></div>
+ return `<h1>Revisão</h1><h2>Últimos 7 dias</h2><div class="box"><p>${S.tasks.filter(x=>x.done&&week(x.done)).length} ações concluídas</p><p>${S.rec.reduce((a,r)=>a+Object.keys(r.log).filter(week).length,0)} tarefas da semana feitas</p><p>${S.habits.reduce((a,h)=>a+Object.keys(h.log).filter(week).length,0)} marcações de hábitos</p><p>${sum(S.projects.flatMap(p=>p.log))} min em projetos</p></div>
  <h2>Constância</h2>${list(S.habits,h=>{return `<div class="box"><b>${esc(h.name)}</b>${cal(x=>h.log[x])}</div>`},'O mapa aparece quando você adicionar um hábito.')}
  <h2>Ajustar hábitos</h2><p class="mu">Uma vez por semana: o que está difícil? Deixe menor ou mude o momento. Um hábito costuma levar uns dois meses ou mais para ficar automático, e isso varia muito.</p>${list(S.habits,h=>`<div class="box"><b>${esc(h.name)}</b> <small>${Object.keys(h.log).filter(week).length}/7 dias</small>${inp('g'+h.id,'Quando?',h.cue)}${inp('m'+h.id,'Versão mínima',h.min)}${inp('p'+h.id,'Se algo atrapalhar',h.plan)}${inp('w'+h.id,'Por que isso importa?',h.why)}${inp('j'+h.id,'Junto com algo de que gosto',h.joy)}<label>Já faço sem precisar me convencer?<select id="a${h.id}">${['Ainda não avaliei','1, nada','2, pouco','3, mais ou menos','4, quase sempre','5, totalmente'].map((o,i)=>`<option value="${i||''}" ${i===(h.auto||0)?'selected':''}>${o}</option>`).join('')}</select></label>${btn('adj','Salvar ajuste',h.id)}</div>`,'Adicione um hábito em Hoje.')}
  <h2>Nova revisão</h2><div class="box">${sel('rt',['Diária','Semanal'])}${q.map((x,i)=>`<label>${x}${area('q'+i,'Opcional')}</label>`).join('')}${btn('addrev','Salvar revisão','','go')}</div>
@@ -138,12 +143,15 @@ document.addEventListener('click',e=>{
  else if(a==='stop'&&S.focus)finish(Math.min(10,Math.round((600000-(S.focus.end-Date.now()))/60000)));
  else if(a==='nofocus')S.focus=null;
  else if(a==='setprio'&&val('pr'))S.prio={t:val('pr'),done:null};
- else if(a==='suggest'){const s=S.projects.find(x=>x.status==='Em andamento'&&x.next)?.next||S.tasks.find(x=>!x.done)?.t;if(s)S.prio={t:s,done:null};else msg='Adicione uma ação ou um projeto para receber sugestões.'}
+ else if(a==='suggest'){const s=S.projects.find(x=>x.status==='Em andamento'&&x.next)?.next||recHoje().find(r=>!r.log[t])?.t||S.tasks.find(x=>!x.done)?.t;if(s)S.prio={t:s,done:null};else msg='Adicione uma ação ou um projeto para receber sugestões.'}
  else if(a==='prio')S.prio.done=S.prio.done?null:t;
  else if(a==='noprio')S.prio=null;
  else if(a==='task'){const x=by('tasks');x.done=x.done?null:t}
  else if(a==='later')by('tasks').hide=t;
  else if(a==='addtask'&&val('tk'))S.tasks.push({id:uid(),t:val('tk'),done:null});
+ else if(a==='rec'){const r=by('rec');r.log[t]?delete r.log[t]:r.log[t]=1}
+ else if(a==='rday'){const i=+id;dsel.has(i)?dsel.delete(i):dsel.add(i);keep();return}
+ else if(a==='addrec'){if(!val('rc'))msg='Escreva o nome da tarefa.';else if(!dsel.size){msg='Escolha pelo menos um dia da semana.';last='';}else{S.rec.push({id:uid(),t:val('rc'),days:[...dsel].sort(),log:{}});dsel.clear()}if(msg){keep();return}}
  else if(a==='addhabit'&&val('hb'))S.habits.push({id:uid(),name:val('hb'),cue:val('hg'),min:val('hm'),plan:val('hp'),why:val('hw'),joy:val('hj'),log:{},at:t});
  else if(a==='habit'){const h=by('habits');h.log[t]?delete h.log[t]:h.log[t]=1}
  else if(a==='adj'){const h=by('habits');h.cue=val('g'+id);h.min=val('m'+id);h.plan=val('p'+id);h.why=val('w'+id);h.joy=val('j'+id);h.auto=+val('a'+id);msg='Ajuste salvo.'}
@@ -166,14 +174,15 @@ document.addEventListener('click',e=>{
  save();keep();
 });
 // redesenha sem perder o que estava sendo digitado
-function keep(){const clear={addtask:1},old={};document.querySelectorAll('input,textarea,select').forEach(x=>old[x.id]=x.value);const a=document.activeElement?.dataset?.a;const used={setprio:['pr'],addtask:['tk'],addhabit:['hb','hg','hm','hp','hw','hj'],addhealth:['ht'],addstudy:['ss','sm','sn'],addproj:['pn','pd','pg','px','pw'],addstep:['sp'],log:['lt','lm'],addidea:['id'],addrev:['q0','q1','q2','q3','q4','q5'],newex:['an'],open:['nx','wy','st','sp','lt','lm']}[last]||[];const n=document.querySelector('[data-k=acao]');if(n)aberto.acao=n.open;render();for(const i in old)if(!used.includes(i)&&$(i))$(i).value=old[i]}
+function keep(){const clear={addtask:1},old={};document.querySelectorAll('input,textarea,select').forEach(x=>old[x.id]=x.value);const a=document.activeElement?.dataset?.a;const used={setprio:['pr'],addtask:['tk'],addrec:['rc'],addhabit:['hb','hg','hm','hp','hw','hj'],addhealth:['ht'],addstudy:['ss','sm','sn'],addproj:['pn','pd','pg','px','pw'],addstep:['sp'],log:['lt','lm'],addidea:['id'],addrev:['q0','q1','q2','q3','q4','q5'],newex:['an'],open:['nx','wy','st','sp','lt','lm']}[last]||[];const n=document.querySelector('[data-k=acao]');if(n)aberto.acao=n.open;render();for(const i in old)if(!used.includes(i)&&$(i))$(i).value=old[i]}
 let last='';
 function clock(ms){const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
 function focusBox(){const f=S.focus;return f?`<div class="box prio">${esc(f.text)}<p><b id="cd">${clock(f.end-Date.now())}</b></p><div class="row">${btn('stop','Encerrar e registrar')}${btn('nofocus','Cancelar','','x')}</div></div>`:''}
 function finish(min){const p=S.projects.find(x=>x.id===S.focus.id);if(p&&min>0){p.log.unshift({date:day(),text:S.focus.text,min});msg=min+' min registrados no projeto.'}S.focus=null}
 setInterval(()=>{if(!S.focus)return;const left=S.focus.end-Date.now();if(left<=0){finish(10);save();last='';keep()}else if($('cd'))$('cd').textContent=clock(left)},1000);
 document.addEventListener('click',e=>{last=e.target.closest('[data-a]')?.dataset.a||''},true);
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){const k={pr:'setprio',tk:'addtask',hb:'addhabit',sp:'addstep',id:'addidea',an:'answer'}[e.target.id];if(k)document.querySelector(`[data-a="${k}"]`).click()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){const k={pr:'setprio',tk:'addtask',rc:'addrec',hb:'addhabit',sp:'addstep',id:'addidea',an:'answer'}[e.target.id];if(k)document.querySelector(`[data-a="${k}"]`).click()}});
+let visto=day();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&visto!==day()){visto=day();keep()}});
 render();
 </script>
 
