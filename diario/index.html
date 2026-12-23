@@ -12,7 +12,19 @@ input{width:100%;margin-top:10px}.hum{display:grid;grid-template-columns:repeat(
 .map{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:10px 0}.map i{aspect-ratio:1;border-radius:8px;background:var(--line);font:normal .7rem system-ui;display:grid;place-items:center}
 .r{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.r:last-of-type{border:0}.r span{min-width:0}.r b{text-align:right}
 svg{display:block;width:100%;height:auto;margin:8px 0}svg text{fill:var(--mu);font-size:11px}
-.map .Ruim{background:var(--ruim);color:#fff}.map .Normal{background:var(--normal);color:#231a00}.map .Bom{background:var(--bom);color:#fff}</style></head><body><main id="m"></main>
+.map .Ruim{background:var(--ruim);color:#fff}.map .Normal{background:var(--normal);color:#231a00}.map .Bom{background:var(--bom);color:#fff}.box{border-radius:20px}
+.hero{background:linear-gradient(145deg,#10463b,#1f7a67);color:#fff;border-radius:24px;padding:20px;margin:8px 0 12px;box-shadow:0 10px 24px #0d2a2340}
+.hero h1{margin:0;font:800 2.1rem/1.1 system-ui,sans-serif}.hero p{margin:2px 0 16px;opacity:.85}.hero b{display:block;margin-bottom:8px}
+.hero .hum button{background:#ffffff1f;border-color:#ffffff55;color:#fff;font-weight:700;min-height:64px;border-radius:18px}
+.hero .hum .on{color:#fff;border:3px solid #fff}.hero .hum .on.Ruim{background:#b0463f}.hero .hum .on.Normal{background:#e5b94c;color:#231a00}.hero .hum .on.Bom{background:#3fae89;color:#06231a}
+.hero input{background:#ffffff1f;border-color:#ffffff55;color:#fff}.hero input::placeholder{color:#ffffffc0}
+.tiles .box{border-top:5px solid var(--t)}.tiles b{color:var(--t);font-size:2rem}
+.mais>summary{cursor:pointer;list-style:none;text-align:center;font-weight:700;padding:14px;border-radius:18px;background:var(--card);color:var(--ac);margin:12px 0}
+.mais>summary::-webkit-details-marker{display:none}.mais>summary::after{content:" ▾"}.mais[open]>summary::after{content:" ▴"}
+main{padding-bottom:110px}
+nav{position:fixed;left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-width:520px;margin:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px;border-radius:22px;background:var(--card);box-shadow:0 8px 24px #0003}
+nav a{margin:0;text-align:center;padding:10px 2px;border-radius:16px;font-size:.85rem;color:var(--tx)}nav a[aria-current]{background:var(--ac);color:var(--bg)}
+</style></head><body><main id="m"></main>
 <script src="../config.js"></script>
 <script>
 const $=i=>document.getElementById(i),jp=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
@@ -20,7 +32,7 @@ const set=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){msg='Se
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const today=()=>new Date().toLocaleDateString('sv'),br=d=>d.split('-').reverse().join('/');
 const C=window.NUVEM||{},U=String(C.url||'').replace(/\/+$/,'');
-let msg='',dias=jp('diario-dias',{}),A=jp('diario-auth',null),cloud=null,choose=false,arm=false;
+let mais=false,msg='',dias=jp('diario-dias',{}),A=jp('diario-auth',null),cloud=null,choose=false,arm=false;
 
 const raw=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const perfil=()=>{const l=raw('painel-perfil');return l==='0'||l==='1'?+l:+raw('cotidiano-perfil')===1?1:0};
@@ -104,14 +116,13 @@ function dinheiro(){if(!jp('cotidiano-painel-v1',null))return'';const mes=today(
  Object.keys(dias).filter(d=>d.startsWith(mes)).forEach(d=>DIN.forEach(([k])=>t[k]=(t[k]||0)+((dias[d].din||{})[k]||0)));
  return DIN.some(([k])=>t[k])?`<div class="box"><b>Dinheiro neste mês</b>${DIN.map(([k,n])=>`<div class="r"><span>${n}</span><b>${reais(t[k])}</b></div>`).join('')}<small>Totais da casa, como anotados no Cotidiano. Compras de mercado não entram aqui.</small></div>`:''}
 function peso(){const c=jp('cotidiano-painel-v1',null);if(!c)return'';const pf=perfil(),m=new Map();
- (((c.snap||{}).log||[])[pf]||[]).forEach(x=>m.set(x.w,{...x}));
- eventos(c).filter(x=>x.tipo==='peso'&&x.perfil==pf).sort((a,b)=>String(a.t).localeCompare(String(b.t))).forEach(x=>{const o=m.get(x.v.semana)||{};m.set(x.v.semana,{...o,w:x.v.semana,p:x.v.kg||o.p,cm:x.v.cintura||o.cm,d:x.d})});
- const l=[...m.values()].filter(x=>+x.p>0).sort((a,b)=>a.w-b.w).slice(-26);if(!l.length)return'';
+ eventos(c).filter(x=>x.tipo==='peso'&&x.perfil==pf&&+x.v.kg>0).sort((a,b)=>String(a.t).localeCompare(String(b.t))).forEach(x=>m.set(String(x.d).slice(0,10),x.v));
+ const l=[...m].sort((a,b)=>a[0].localeCompare(b[0])).slice(-60).map(([d,v])=>({d,p:+v.kg}));if(!l.length)return'';
+ const cm=eventos(c).filter(x=>x.tipo==='peso'&&x.perfil==pf&&x.v.cintura).sort((a,b)=>String(a.t).localeCompare(String(b.t))).pop();
  const kg=v=>(+v).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1}),u=l[l.length-1],dif=u.p-l[0].p,nome=((c.snap||{}).names||[])[pf];
- const rot=x=>x.d?curto(x.d):'semana '+x.w;
- let g='';if(l.length>1){const v=l.map(x=>+x.p),lo=Math.min(...v)-.5,hi=Math.max(...v)+.5,w0=l[0].w,dw=u.w-w0||1,X=x=>40+(x.w-w0)/dw*272,Y=p=>10+(hi-p)/(hi-lo)*110;
-  g=`<svg viewBox="0 0 320 142" role="img" aria-label="Peso: ${l.map(x=>rot(x)+' '+kg(x.p)+' kg').join(', ')}">${[hi-.5,lo+.5].map(p=>`<line x1="40" x2="312" y1="${Y(p)}" y2="${Y(p)}" stroke="var(--line)"/><text x="34" y="${Y(p)+4}" text-anchor="end">${kg(p)}</text>`).join('')}<polyline fill="none" stroke="var(--ac)" stroke-width="2.5" points="${l.map(x=>X(x)+','+Y(x.p)).join(' ')}"/>${l.map(x=>`<circle cx="${X(x)}" cy="${Y(x.p)}" r="3.5" fill="var(--ac)"><title>${rot(x)}: ${kg(x.p)} kg</title></circle>`).join('')}<text x="40" y="138">${rot(l[0])}</text><text x="312" y="138" text-anchor="end">${rot(u)}</text></svg>`}
- return `<div class="box"><b>Peso${nome?' de '+esc(nome):''}</b>${g}<div>${kg(u.p)} kg${u.cm?', cintura '+kg(u.cm)+' cm':''}</div><small>${l.length>1?(Math.abs(dif)<.05?'Mesmo peso que':(dif>0?'+':'−')+kg(Math.abs(dif))+' kg desde')+(l[0].d?' ':Math.abs(dif)<.05?' na ':' a ')+rot(l[0])+'.':'Com o próximo registro aparece o gráfico.'}</small></div>`}
+ let g='';if(l.length>1){const v=l.map(x=>x.p),lo=Math.min(...v)-.5,hi=Math.max(...v)+.5,t0=Date.parse(l[0].d),dt=Date.parse(u.d)-t0||1,X=x=>40+(Date.parse(x.d)-t0)/dt*272,Y=p=>10+(hi-p)/(hi-lo)*110;
+  g=`<svg viewBox="0 0 320 142" role="img" aria-label="Peso: ${l.map(x=>curto(x.d)+' '+kg(x.p)+' kg').join(', ')}">${[hi-.5,lo+.5].map(p=>`<line x1="40" x2="312" y1="${Y(p)}" y2="${Y(p)}" stroke="var(--line)"/><text x="34" y="${Y(p)+4}" text-anchor="end">${kg(p)}</text>`).join('')}<polyline fill="none" stroke="var(--ac)" stroke-width="2.5" points="${l.map(x=>X(x)+','+Y(x.p)).join(' ')}"/>${l.map(x=>`<circle cx="${X(x)}" cy="${Y(x.p)}" r="3" fill="var(--ac)"><title>${curto(x.d)}: ${kg(x.p)} kg</title></circle>`).join('')}<text x="40" y="138">${curto(l[0].d)}</text><text x="312" y="138" text-anchor="end">${curto(u.d)}</text></svg>`}
+ return `<div class="box"><b>Peso${nome?' de '+esc(nome):''}</b>${g}<div>${kg(u.p)} kg em ${curto(u.d)}${cm?', cintura '+kg(cm.v.cintura)+' cm':''}</div><small>${l.length>1?(Math.abs(dif)<.05?'Mesmo peso que em ':(dif>0?'+':'−')+kg(Math.abs(dif))+' kg desde ')+curto(l[0].d)+'. O peso oscila de um dia para o outro; o Cotidiano usa a média da semana.':'Com a próxima pesagem aparece o gráfico.'}</small></div>`}
 function revisoes(){const l=Object.keys(dias).filter(d=>dias[d].rev).sort().reverse().slice(0,4);
  return l.length?`<div class="box"><b>Das suas revisões</b>${l.map(d=>`<p><small>${br(d)}</small>${dias[d].rev.map(([q,a])=>`<br><small>${esc(q)}</small> ${esc(a)}`).join('')}</p>`).join('')}</div>`:''}
 const FATOR=[['com hábito marcado',o=>o.hab],['com momento registrado',o=>o.mom],['em que você falou com alguém',o=>o.pess&&o.pess.length],['com trabalho em projeto',o=>o.proj||o.min]];
@@ -121,21 +132,27 @@ function juntos(){const h=Object.values(dias).filter(o=>o.humor),bons=a=>`${a.fi
  return `<div class="box"><b>Humor e o que aconteceu</b>${falta>0?`<p><small>Aparece depois de 14 dias com humor marcado. ${falta===1?'Falta 1':'Faltam '+falta}.</small></p>`:l.length?l.join('')+'<small>São coincidências, não mostram a causa. Um dia bom também pode ser o motivo de você ter feito mais.</small>':'<p><small>Ainda não há 5 dias com e 5 sem o mesmo registro para comparar.</small></p>'}</div>`}
 function render(){const t=today(),o=dias[t]||{},typing=document.activeElement&&document.activeElement.id==='fr'?$('fr').value:null;
  const now=span(0,7),prev=span(7,7),first=Object.keys(dias).sort()[0];
- const tile=([name,f])=>{const a=total(now,f),p=total(prev,f);return `<div class="box"><small>${name}</small><b>${num(a)}</b><small>${first<=prev[6]?'7 dias antes: '+num(p):'últimos 7 dias'}</small></div>`};
+ const tile=([name,f],c)=>{const a=total(now,f),p=total(prev,f);return `<div class="box" style="--t:var(${c})"><small>${name}</small><b>${num(a)}</b><small>${first<=prev[6]?'7 dias antes: '+num(p):'últimos 7 dias'}</small></div>`};
  const good=['Bom',o=>o.humor==='Bom'?1:0],lead=(new Date(back(27)+'T12:00').getDay());
- $('m').innerHTML=`<nav><a href="../">Cotidiano</a><a href="../evoluir/">EVOLUIR</a><a href="../momentos/">Momentos</a></nav>
- <h1>Diário</h1><small>${new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})}</small>${msg?`<p role="status"><small>${esc(msg)}</small></p>`:''}
- <div class="box"><b>Como foi o dia?</b><div class="hum">${['Ruim','Normal','Bom'].map(h=>`<button data-h="${h}" class="${o.humor===h?'on':''}">${h}</button>`).join('')}</div>
- <input id="fr" aria-label="Uma frase" placeholder="Uma frase, se quiser" value="${esc(typing??o.frase)}"><p>${line({...o,frase:''})}</p></div>
- <div class="tiles">${[METRICS[0],METRICS[1],METRICS[2],['Dias bons',good[1]]].map(tile).join('')}</div>
+ const nuvem=` <div class="box"><b>Nuvem</b>${!U?'<p>Abra pelo mesmo site do Cotidiano para usar a nuvem.</p>':choose?`<p>Já existe uma cópia na nuvem. O que fazer?</p><button data-a="restore">${arm?'Confirmar: substituir os dados deste celular':'Restaurar a cópia'}</button> <button data-a="local">Manter os deste celular</button>`:A?`<p><small>${esc(A.email)}</small></p><button data-a="sync">Salvar agora</button> <button data-a="out">Sair</button>`:'<input id="em" type="email" placeholder="E-mail" autocomplete="username"><input id="pw" type="password" placeholder="Senha" autocomplete="current-password"><button data-a="in">Entrar</button>'}</div>`;
+ $('m').innerHTML=`<nav aria-label="Apps"><a href="../">Cotidiano</a><a href="./" aria-current="page">Diário</a><a href="../evoluir/">EVOLUIR</a><a href="../momentos/">Momentos</a></nav>
+ <div class="hero"><h1>Diário</h1><p>${new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})}</p>
+ <b>Como foi o dia?</b><div class="hum">${['Ruim','Normal','Bom'].map(h=>`<button data-h="${h}" aria-pressed="${o.humor===h}" class="${o.humor===h?'on '+h:''}">${h}</button>`).join('')}</div>
+ <input id="fr" aria-label="Uma frase" placeholder="Uma frase, se quiser" value="${esc(typing??o.frase)}"></div>
+ ${msg?`<p role="status"><small>${esc(msg)}</small></p>`:''}
+ <div class="box"><b>Hoje</b><br>${line({...o,frase:''})}</div>
+ <div class="tiles">${[[METRICS[0],'--ac'],[METRICS[1],'--c2'],[METRICS[2],'--c3'],[['Dias bons',good[1]],'--bom']].map(([m,c])=>tile(m,c)).join('')}</div>
+ ${choose?nuvem:''}
+ <details class="mais" ${mais?'open':''}><summary>${mais?'Ver menos':'Ver mais'}</summary>
  <div class="box"><b>Seu humor em 4 semanas</b><div class="map">${['D','S','T','Q','Q','S','S'].map(x=>`<small style="text-align:center">${x}</small>`).join('')}${'<span></span>'.repeat(lead)}${span(0,28).map(d=>{const h=(dias[d]||{}).humor||'';return `<i class="${h}" title="${br(d)} ${h}" aria-label="${br(d)} ${h||'sem registro'}">${h[0]||''}</i>`}).join('')}</div><small>B bom, N normal, R ruim</small></div>
  ${pessoas()}${projetos()}${revisoes()}
  ${juntos()}
  ${peso()}${dinheiro()}
  ${METRICS.map(chart).join('')}
  <details class="box"><summary>Dias anteriores</summary>${Object.keys(dias).filter(d=>d<t&&Object.values(dias[d]).some(v=>v&&v.length!==0)).sort().reverse().slice(0,60).map(d=>`<p><b>${br(d)}</b> ${esc(dias[d].humor)}<br>${line(dias[d])}</p>`).join('')}</details>
- <div class="box"><b>Nuvem</b>${!U?'<p>Abra pelo mesmo site do Cotidiano para usar a nuvem.</p>':choose?`<p>Já existe uma cópia na nuvem. O que fazer?</p><button data-a="restore">${arm?'Confirmar: substituir os dados deste celular':'Restaurar a cópia'}</button> <button data-a="local">Manter os deste celular</button>`:A?`<p><small>${esc(A.email)}</small></p><button data-a="sync">Salvar agora</button> <button data-a="out">Sair</button>`:'<input id="em" type="email" placeholder="E-mail" autocomplete="username"><input id="pw" type="password" placeholder="Senha" autocomplete="current-password"><button data-a="in">Entrar</button>'}</div>`;
+ ${choose?'':nuvem}</details>`;
  if(typing!==null)$('fr').focus()}
+document.addEventListener('toggle',e=>{if(e.target.className==='mais'){mais=e.target.open;e.target.firstElementChild.textContent=mais?'Ver menos':'Ver mais'}},true);
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a,h=b.dataset.h;
  if(h){const t=today();dias[t]={...dias[t],humor:h};set('diario-dias',dias);render();sync()}
  else if(a==='in'){try{await auth('password',{email:$('em').value.trim(),password:$('pw').value});await sync()}catch(x){msg=x.message;render()}}

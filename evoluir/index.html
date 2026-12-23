@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>EVOLUIR</title>
 <meta name="claude:search" content="EVOLUIR é um aplicativo pessoal de desenvolvimento em português: prioridade do dia, hábitos, revisão semanal, projetos com foco de 10 minutos e o motivo de cada meta. Visual escuro em azul-marinho e dourado. Funciona como planejador e diário pessoal.">
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Newsreader:wght@500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#0d1524;--card:#172033;--line:#2a354b;--tx:#e9e7e1;--mu:#98a3b8;--gold:#d0ab62}
 *{box-sizing:border-box}
@@ -33,10 +33,26 @@ h3{font-size:1rem;color:var(--gold);border-top:1px solid var(--line);padding-top
 .steps{display:flex;gap:4px;margin:12px 0}.steps i{flex:1;height:6px;border-radius:3px;background:var(--line)}.steps i.f{background:var(--gold)}
 nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);display:flex;justify-content:center;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}
 nav button{flex:1;max-width:128px;border:0;font-size:.78rem;padding:8px 2px}
+h1,h2{font-family:Figtree,system-ui,sans-serif;font-weight:800;letter-spacing:-.01em}h1{font-size:2.1rem}h2{font-size:1.2rem}h3{color:var(--gt)}
+:root{--gt:#d0ab62}
+@media(prefers-color-scheme:light){:root{color-scheme:light;--bg:#edeff5;--card:#fff;--line:#d5d9e6;--tx:#172033;--mu:#596379;--gt:#7d5d14}}
+.box{border-radius:20px;padding:16px}button,input,select,textarea{border-radius:14px}button.go{font-weight:700}
+.on{border-color:var(--gold);background:var(--gold);color:#14100a;font-weight:700}
+.volta{display:inline-block;padding:8px 14px;border-radius:99px;background:var(--card);color:var(--tx);text-decoration:none;font-weight:600;font-size:.9rem}
+.hero{background:linear-gradient(145deg,#17233f,#2c4272);color:#f4f1e8;border-radius:24px;padding:20px;margin:4px 0 14px;box-shadow:0 10px 24px #0d152440;--tx:#f4f1e8;--mu:#c3ccdf;--line:#ffffff40;--bg:#ffffff14}
+.hero h1{color:#fff}.hero .rot{display:block;color:#e7c57d;font-weight:700;margin-top:14px}.hero .item{border:0;font-size:1.2rem;font-weight:600}
+.hero input::placeholder{color:#c3ccdf}.hero .steps i{background:#ffffff30;height:10px;border-radius:5px}.hero .steps i.f{background:var(--gold)}
+.hero .dif{border:0;padding:8px 0 0;min-height:44px;color:var(--mu);text-decoration:underline}
+.habito{background:var(--card);border-radius:20px;padding:10px 14px;margin:8px 0}.habito .item{border:0}
+.habito .item>button:first-child,.item>button:first-child{width:44px;flex:none;border-radius:50%;padding:0}
+details.novo{margin:8px 0}details.novo>summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:700;color:var(--gt)}
+details.novo>summary::-webkit-details-marker{display:none}details.novo>summary::before{content:"+";display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--gold);color:#14100a;font-size:1.3rem}
+nav{left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-width:520px;margin:auto;border-radius:22px;padding:6px;gap:4px;box-shadow:0 8px 24px #0003}
+nav button{max-width:none;font-size:.85rem;font-weight:700;border-radius:16px}
 </style>
 </head>
 <body>
-<p style="max-width:600px;margin:0 auto;padding:10px 16px 0"><a style="color:inherit" href="../diario/">Voltar ao Diário</a></p><main id="m"></main>
+<p style="max-width:640px;margin:0 auto;padding:12px 16px 0"><a class="volta" href="../diario/">← Diário</a></p><main id="m"></main>
 <nav id="n"></nav>
 <script>
 const K='evoluir1',$=i=>document.getElementById(i),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -60,6 +76,9 @@ const check=(a,id,ok,text,extra='')=>`<div class="item ${ok?'done':''}">${btn(a,
 const val=i=>($(i)?.value||'').trim();
 const cal=on=>{const t=day(),a=new Date().getDay(),d=Array.from({length:28},(_,i)=>day(i-21-a)),n=d.filter(x=>x<=t&&on(x)).length;return `<p><small>${n} ${n===1?'dia':'dias'} nas últimas 4 semanas</small></p><div class="map" role="img" aria-label="${n} dias marcados">${['D','S','T','Q','Q','S','S'].map(w=>`<small>${w}</small>`).join('')}${d.map(x=>`<i class="${x>t?'fu':on(x)?'f':''}${x===t?' hj':''}" title="${br(x)}"></i>`).join('')}</div>`};
 const mode=()=>S.mode[day()]||'Normal';
+const aberto={};
+const novo=(k,titulo,corpo,ja)=>`<details class="novo" data-k="${k}" ${aberto[k]??ja?'open':''}><summary>${titulo}</summary>${corpo}</details>`;
+document.addEventListener('toggle',e=>{const k=e.target.dataset?.k;if(k)aberto[k]=e.target.open},true);
 const week=d=>d>=day(-6);
 
 const V={
@@ -70,18 +89,17 @@ Hoje(){
  const vis=[...S.tasks.filter(x=>x.done===t),...open_.slice(0,lim)];
  const hb=S.habits;
  const total=(p?1:0)+vis.length+hb.length,ok=(p?.done?1:0)+vis.filter(x=>x.done).length+hb.filter(h=>h.log[t]).length;
- return `<h1>Hoje</h1><p class="mu">${new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})}</p>
+ return `<div class="hero"><h1>Hoje</h1><p class="mu">${new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})}</p>
+ <span class="rot">Prioridade do dia</span>${p?check('prio','',p.done,p.t,btn('noprio','Trocar','','x')):inp('pr','O que mais merece sua atenção?')+`<div class="row">${btn('setprio','Definir','','go')}${btn('suggest','Sugerir')}</div>`}
+ <div class="steps" aria-hidden="true">${Array.from({length:total},(_,i)=>`<i class="${i<ok?'f':''}"></i>`).join('')}</div><small>${total?`${ok} de ${total}. Cada passo conta.`:'Comece adicionando uma ação ou um hábito.'}</small><br>${btn('hard','Hoje está difícil','','dif')}</div>
  ${away?'<div class="box">Que bom ter você de volta. Não há nada para compensar: escolha só um pequeno passo.</div>':''}
- ${btn('hard','Hoje está difícil')}
  <div class="seg">${['Mínimo','Normal','Intensivo'].map(x=>btn('mode',x,x,x===m?'on':'')).join('')}</div>
  ${S.habits.some(h=>!away&&h.at<day(-1)&&!h.log[day(-1)]&&!h.log[t])?'<div class="box">Ontem ficou algo para trás, e tudo bem. Um dia perdido não apaga o que você construiu. Fale consigo como falaria com um amigo e recomece pela versão mínima.</div>':''}
- <h2>Progresso de hoje</h2><div class="steps" aria-hidden="true">${Array.from({length:total},(_,i)=>`<i class="${i<ok?'f':''}"></i>`).join('')}</div><small>${total?`${ok} de ${total}. Cada passo conta.`:'Comece adicionando uma ação ou um hábito.'}</small>
- <h2>Prioridade do dia</h2><div class="box prio">${p?check('prio','',p.done,p.t,btn('noprio','Trocar','','x')):inp('pr','O que mais merece sua atenção?')+`<div class="row">${btn('setprio','Definir','','go')}${btn('suggest','Sugerir')}</div>`}</div>
  <h2>Pequenas ações</h2>${list(vis,x=>check('task',x.id,x.done,x.t,(x.done?'':btn('later','Amanhã',x.id,'x'))+del('tasks',x.id)),'Nenhuma ação pendente.')}
  ${open_.length>lim?`<small>Mais ${open_.length-lim} aguardando. ${open_.length>7?'A lista está grande: vale excluir ou adiar o que perdeu importância.':''}</small>`:''}
- <div class="row">${inp('tk','Nova ação')}${btn('addtask','Adicionar ação')}</div>
- <h2>Hábitos</h2>${list(hb,h=>{const n=Object.keys(h.log).filter(week).length;return check('habit',h.id,h.log[t],m==='Mínimo'&&h.min?h.min:h.name,`<small>${n}/7</small>${del('habits',h.id)}`)+`<p><small>${away&&h.why?'Por que importa: '+esc(h.why)+'. ':''}${h.cue?'Quando: '+esc(h.cue)+'. ':''}${h.min?'Versão mínima (também conta): '+esc(h.min)+'. ':''}${h.plan?'Se atrapalhar: '+esc(h.plan)+'.':''}${h.joy?' Junto com: '+esc(h.joy)+'.':''} Dia ${Math.round((Date.parse(t)-Date.parse(h.at))/864e5)+1}.${!n&&h.at<day(-7)?' Parado há uma semana: ajuste em Revisão.':''}</small></p>`},'Comece com um só hábito, bem pequeno.')}
- ${S.habits.length<3?`<div class="box">${inp('hb','Novo hábito')}${inp('hg','Quando? Ex.: depois do café')}${inp('hm','Versão mínima. Ex.: calçar o tênis')}${inp('hp','Se algo atrapalhar, vou...')}${inp('hw','Por que isso importa para você?')}${inp('hj','Junto com algo de que gosto. Ex.: ouvindo música')}${btn('addhabit','Adicionar hábito','','go')}</div>`:'<small>Três hábitos já bastam. Consolide estes antes de começar outro.</small>'}`},
+ ${novo('acao','Nova ação',`<div class="box">${inp('tk','Nova ação')}${btn('addtask','Adicionar ação','','go')}</div>`)}
+ <h2>Hábitos</h2>${list(hb,h=>{const n=Object.keys(h.log).filter(week).length;return '<div class="habito">'+check('habit',h.id,h.log[t],m==='Mínimo'&&h.min?h.min:h.name,`<small>${n}/7</small>${del('habits',h.id)}`)+`<p><small>${away&&h.why?'Por que importa: '+esc(h.why)+'. ':''}${h.cue?'Quando: '+esc(h.cue)+'. ':''}${h.min?'Versão mínima (também conta): '+esc(h.min)+'. ':''}${h.plan?'Se atrapalhar: '+esc(h.plan)+'.':''}${h.joy?' Junto com: '+esc(h.joy)+'.':''} Dia ${Math.round((Date.parse(t)-Date.parse(h.at))/864e5)+1}.${!n&&h.at<day(-7)?' Parado há uma semana: ajuste em Revisão.':''}</small></p></div>`},'Comece com um só hábito, bem pequeno.')}
+ ${S.habits.length<3?novo('habito','Novo hábito',`<div class="box">${inp('hb','Novo hábito')}${inp('hg','Quando? Ex.: depois do café')}${inp('hm','Versão mínima. Ex.: calçar o tênis')}${inp('hp','Se algo atrapalhar, vou...')}${inp('hw','Por que isso importa para você?')}${inp('hj','Junto com algo de que gosto. Ex.: ouvindo música')}${btn('addhabit','Adicionar hábito','','go')}</div>`,!S.habits.length):'<small>Três hábitos já bastam. Consolide estes antes de começar outro.</small>'}`},
 Saúde(){return `<h1>Saúde</h1><div class="box">${sel('hc',['Movimento','Alimentação','Sono','Cuidados'])}${area('ht','O que você quer registrar?')}${btn('addhealth','Registrar','','go')}</div>
  <h2>Histórico</h2>${list(S.health.slice(0,40),x=>`<div class="item"><span>${esc(x.text)}<br><small>${x.cat}, ${br(x.date)}</small></span>${del('health',x.id)}</div>`,'Seu primeiro registro aparece aqui.')}`},
 Aprender(){const due=S.study.filter(x=>x.next&&x.next<=day());
@@ -94,7 +112,7 @@ Projetos(){return `<h1>Projetos</h1>${list(S.projects,p=>{const n=p.steps.filter
  <h3>Etapas</h3>${p.steps.map((s,i)=>check('step',p.id+':'+i,s.done,s.t)).join('')}<div class="row">${inp('sp','Nova etapa ou pendência')}${btn('addstep','Adicionar etapa',p.id)}</div>
  <h3>Tempo</h3>${inp('lt','No que trabalhou?')}${inp('lm','Minutos','','number')}${btn('log','Registrar tempo',p.id)}
  ${p.log.slice(0,10).map(l=>`<p><small>${br(l.date)}: ${esc(l.text)} (${l.min} min)</small></p>`).join('')}${del('projects',p.id)}`:''}</div>`},'Crie um projeto para transformar um objetivo em passos.')}
- <h2>Novo projeto</h2><div class="box">${inp('pn','Nome')}${inp('pd','Descrição')}${inp('pg','Objetivo')}${inp('pw','Por que isso importa para você?')}${inp('px','Próxima ação')}${btn('addproj','Criar projeto','','go')}</div>`},
+ ${novo('projeto','Novo projeto',`<div class="box">${inp('pn','Nome')}${inp('pd','Descrição')}${inp('pg','Objetivo')}${inp('pw','Por que isso importa para você?')}${inp('px','Próxima ação')}${btn('addproj','Criar projeto','','go')}</div>`,!S.projects.length)}`},
 Revisão(){const q=['O que atrapalhou?','O que vou ajustar?'];V.q=q;
  const sum=a=>a.filter(x=>week(x.date)).reduce((s,x)=>s+(+x.min||0),0);
  return `<h1>Revisão</h1><h2>Últimos 7 dias</h2><div class="box"><p>${S.tasks.filter(x=>x.done&&week(x.done)).length} ações concluídas</p><p>${S.habits.reduce((a,h)=>a+Object.keys(h.log).filter(week).length,0)} marcações de hábitos</p><p>${sum(S.projects.flatMap(p=>p.log))} min em projetos</p></div>
@@ -148,7 +166,7 @@ document.addEventListener('click',e=>{
  save();keep();
 });
 // redesenha sem perder o que estava sendo digitado
-function keep(){const clear={addtask:1},old={};document.querySelectorAll('input,textarea,select').forEach(x=>old[x.id]=x.value);const a=document.activeElement?.dataset?.a;const used={setprio:['pr'],addtask:['tk'],addhabit:['hb','hg','hm','hp','hw','hj'],addhealth:['ht'],addstudy:['ss','sm','sn'],addproj:['pn','pd','pg','px','pw'],addstep:['sp'],log:['lt','lm'],addidea:['id'],addrev:['q0','q1','q2','q3','q4','q5'],newex:['an'],open:['nx','wy','st','sp','lt','lm']}[last]||[];render();for(const i in old)if(!used.includes(i)&&$(i))$(i).value=old[i]}
+function keep(){const clear={addtask:1},old={};document.querySelectorAll('input,textarea,select').forEach(x=>old[x.id]=x.value);const a=document.activeElement?.dataset?.a;const used={setprio:['pr'],addtask:['tk'],addhabit:['hb','hg','hm','hp','hw','hj'],addhealth:['ht'],addstudy:['ss','sm','sn'],addproj:['pn','pd','pg','px','pw'],addstep:['sp'],log:['lt','lm'],addidea:['id'],addrev:['q0','q1','q2','q3','q4','q5'],newex:['an'],open:['nx','wy','st','sp','lt','lm']}[last]||[];const n=document.querySelector('[data-k=acao]');if(n)aberto.acao=n.open;render();for(const i in old)if(!used.includes(i)&&$(i))$(i).value=old[i]}
 let last='';
 function clock(ms){const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
 function focusBox(){const f=S.focus;return f?`<div class="box prio">${esc(f.text)}<p><b id="cd">${clock(f.end-Date.now())}</b></p><div class="row">${btn('stop','Encerrar e registrar')}${btn('nofocus','Cancelar','','x')}</div></div>`:''}
