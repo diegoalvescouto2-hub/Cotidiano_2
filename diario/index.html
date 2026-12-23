@@ -10,6 +10,8 @@ input{width:100%;margin-top:10px}.hum{display:grid;grid-template-columns:repeat(
 .bars{display:flex;gap:8px;align-items:flex-end;height:130px;margin-top:10px}.bars div{flex:1;min-width:0;text-align:center;font-size:.72rem;color:var(--mu);display:flex;flex-direction:column;justify-content:flex-end;height:100%}
 .bars i{display:block;border-radius:6px 6px 2px 2px;min-height:3px}
 .map{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:10px 0}.map i{aspect-ratio:1;border-radius:8px;background:var(--line);font:normal .7rem system-ui;display:grid;place-items:center}
+.r{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.r:last-of-type{border:0}.r span{min-width:0}.r b{text-align:right}
+svg{display:block;width:100%;height:auto;margin:8px 0}svg text{fill:var(--mu);font-size:11px}
 .map .Ruim{background:var(--ruim);color:#fff}.map .Normal{background:var(--normal);color:#231a00}.map .Bom{background:var(--bom);color:#fff}</style></head><body><main id="m"></main>
 <script src="../config.js"></script>
 <script>
@@ -20,6 +22,10 @@ const today=()=>new Date().toLocaleDateString('sv'),br=d=>d.split('-').reverse()
 const C=window.NUVEM||{},U=String(C.url||'').replace(/\/+$/,'');
 let msg='',dias=jp('diario-dias',{}),A=jp('diario-auth',null),cloud=null,choose=false,arm=false;
 
+const raw=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const perfil=()=>{const l=raw('painel-perfil');return l==='0'||l==='1'?+l:+raw('cotidiano-perfil')===1?1:0};
+const eventos=c=>{const ev=(c&&c.eventos)||[],off=new Set(ev.filter(x=>x.tipo==='anula').map(x=>x.v&&x.v.ref));return ev.filter(x=>x.d&&x.v&&x.tipo!=='anula'&&!off.has(x.id))};
+const uniq=(...a)=>[...new Set(a.flatMap(x=>x||[]))];
 function collect(){
  const got={},at=d=>got[d]=got[d]||{};
  const e=jp('evoluir1',null),m=jp('momentos1',null),c=jp('cotidiano-painel-v1',null);
@@ -27,18 +33,32 @@ function collect(){
  if(e){(e.habits||[]).forEach(h=>Object.keys(h.log||{}).forEach(d=>(at(d).hab=at(d).hab||[]).push(h.name)));
   (e.tasks||[]).forEach(t=>t.done&&(at(t.done).acoes=(at(t.done).acoes||0)+1));
   if(e.prio&&e.prio.done)at(e.prio.done).prio=e.prio.t;
-  (e.projects||[]).forEach(p=>(p.log||[]).forEach(l=>at(l.date).min=(at(l.date).min||0)+l.min))}
- if(m)(m.mem||[]).forEach(x=>(at(x.date).mom=at(x.date).mom||[]).push(x.text));
- if(c){const ev=c.eventos||[],off=new Set(ev.filter(x=>x.tipo==='anula').map(x=>x.v&&x.v.ref)),pf=+(jp('painel-perfil',jp('cotidiano-perfil',0))),ref={};
-  ev.filter(x=>x.d&&!off.has(x.id)&&x.perfil==pf).forEach(x=>{const d=String(x.d).slice(0,10);
-   if(x.tipo==='refeicao')(ref[d]=ref[d]||new Set()).add(x.v.refeicao);
-   if(x.tipo==='gasto')at(d).gasto=(at(d).gasto||0)+(+x.v.valor||0)});
+  (e.projects||[]).forEach(p=>{const em=d=>{const g=at(d);g.proj=g.proj||[];let x=g.proj.find(x=>x.id===p.id);if(!x)g.proj.push(x={id:p.id,n:p.name,min:0,et:[]});return x};
+   (p.log||[]).forEach(l=>{const n=+l.min||0;em(l.date).min+=n;at(l.date).min=(at(l.date).min||0)+n});
+   (p.steps||[]).forEach(s=>s.done&&s.date&&em(s.date).et.push(s.t))});
+  const antigas=['O que me atrapalhou?','O que gostaria de melhorar?'];
+  (e.reviews||[]).forEach(r=>{const a=r.a||[],par=r.q?[[r.q[0],a[0]],[r.q[1],a[1]]]:[[antigas[0],a[2]],[antigas[1],a[4]]];
+   const cheias=par.filter(x=>x[1]);if(cheias.length)(at(r.date).rev=at(r.date).rev||[]).unshift(...cheias)})}
+ if(m){(m.mem||[]).forEach(x=>(at(x.date).mom=at(x.date).mom||[]).push(x.text));
+  (m.people||[]).forEach(p=>uniq(p.log,p.last?[p.last]:[]).forEach(d=>(at(d).pess=at(d).pess||[]).push(p.name)))}
+ if(c){const pf=perfil(),ref={};
+  eventos(c).forEach(x=>{const d=String(x.d).slice(0,10),v=+x.v.valor||0,
+    din=k=>{const g=at(d);g.din=g.din||{};g.din[k]=(g.din[k]||0)+v};
+   if(x.tipo==='refeicao'&&x.perfil==pf)(ref[d]=ref[d]||new Set()).add(x.v.refeicao);
+   if(x.tipo==='gasto'){din('av');at(d).gasto=(at(d).gasto||0)+v}
+   if(x.tipo==='entrada')din('ent');
+   if(x.tipo==='pagou')din('pag');
+   if(x.tipo==='aporte')din('gua')});
   for(const d in ref)at(d).ref=ref[d].size}
  Object.keys(got).forEach(d=>all.add(d));
  all.forEach(d=>{const o={...dias[d]},g=got[d]||{};
-  if(e)['hab','acoes','prio','min'].forEach(k=>g[k]?o[k]=g[k]:delete o[k]);
-  if(m)g.mom?o.mom=g.mom:delete o.mom;
-  if(c)['ref','gasto'].forEach(k=>g[k]?o[k]=g[k]:delete o[k]);
+  if(e){['hab','acoes','min','proj','rev'].forEach(k=>g[k]?o[k]=g[k]:delete o[k]);
+   // o EVOLUIR apaga a prioridade concluída no dia seguinte: o que já foi guardado fica
+   if(g.prio)o.prio=g.prio;else if(d>=today())delete o.prio}
+  if(m){g.mom?o.mom=g.mom:delete o.mom;
+   // o Momentos antigo só guardava a última conversa: os dias já anotados ficam
+   if(g.pess||o.pess)o.pess=uniq(o.pess,g.pess)}
+  if(c)['ref','gasto','din'].forEach(k=>g[k]?o[k]=g[k]:delete o[k]);
   dias[d]=o});
  set('diario-dias',dias)}
 
@@ -58,14 +78,47 @@ async function sync(){if(!A||!U)return;if(busy){again=true;return}busy=true;
  }catch(e){msg=e instanceof TypeError?'Sem internet. A cópia fica para a próxima abertura.':e.message}
  busy=false;render();if(again){again=false;sync()}}
 
-const line=o=>[o.prio&&'Prioridade: '+esc(o.prio),o.hab&&'Hábitos: '+o.hab.map(esc).join(', '),o.acoes&&'Ações concluídas: '+o.acoes,o.min&&'Projetos: '+o.min+' min',o.ref&&'Refeições: '+o.ref,o.gasto&&'Gastos avulsos: R$ '+o.gasto.toFixed(2).replace('.',','),o.mom&&'Momentos: '+o.mom.map(esc).join(', '),o.frase&&esc(o.frase)].filter(Boolean).join('<br>')||'<small>Nada registrado ainda.</small>';
+const reais=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const DIN=[['ent','Entradas'],['pag','Pagamentos'],['gua','Guardado'],['av','Gastos avulsos']];
+const projTxt=p=>esc(p.n)+(p.min?', '+p.min+' min':'')+(p.et.length?'. Concluiu: '+p.et.map(esc).join(', '):'');
+const line=o=>[o.prio&&'Prioridade: '+esc(o.prio),o.hab&&'Hábitos: '+o.hab.map(esc).join(', '),o.acoes&&'Ações concluídas: '+o.acoes,
+ o.proj?o.proj.map(p=>'Projeto '+projTxt(p)).join('<br>'):o.min&&'Projetos: '+o.min+' min',
+ o.pess&&o.pess.length&&'Falou com: '+o.pess.map(esc).join(', '),o.mom&&'Momentos: '+o.mom.map(esc).join(', '),o.ref&&'Refeições: '+o.ref,
+ o.din?DIN.filter(([k])=>o.din[k]).map(([k,n])=>n+': '+reais(o.din[k])).join('<br>'):o.gasto&&'Gastos avulsos: '+reais(o.gasto),
+ o.rev&&o.rev.map(([q,a])=>esc(q)+' '+esc(a)).join('<br>'),o.frase&&esc(o.frase)].filter(Boolean).join('<br>')||'<small>Nada registrado ainda.</small>';
 const back=n=>{const d=new Date();d.setDate(d.getDate()-n);return d.toLocaleDateString('sv')};
 const span=(from,n)=>Array.from({length:n},(_,i)=>back(from+n-1-i));
 const num=v=>Math.round(v).toLocaleString('pt-BR');
-const METRICS=[['Hábitos marcados',o=>(o.hab||[]).length,'--ac'],['Minutos em projetos',o=>o.min||0,'--c2'],['Momentos vividos',o=>(o.mom||[]).length,'--c3'],['Refeições',o=>o.ref||0,'--ac'],['Gastos avulsos (R$)',o=>o.gasto||0,'--c3']];
+const METRICS=[['Hábitos marcados',o=>(o.hab||[]).length,'--ac'],['Minutos em projetos',o=>o.min||0,'--c2'],['Momentos vividos',o=>(o.mom||[]).length,'--c3'],['Pessoas com quem falou',o=>(o.pess||[]).length,'--c2'],['Refeições',o=>o.ref||0,'--ac'],['Gastos avulsos (R$)',o=>o.gasto||0,'--c3']];
 const total=(ds,f)=>ds.reduce((s,d)=>s+f(dias[d]||{}),0);
 function chart([name,f,color]){const ds=span(0,7),v=ds.map(d=>f(dias[d]||{})),max=Math.max(...v);if(!max)return'';
  return `<div class="box"><b>${name}</b><div class="bars" role="img" aria-label="${name}: ${ds.map((d,i)=>br(d)+' '+num(v[i])).join(', ')}">${ds.map((d,i)=>`<div>${v[i]?num(v[i]):''}<i style="height:${v[i]/max*65}%;background:var(${color})"></i>${new Date(d+'T12:00').toLocaleDateString('pt-BR',{weekday:'narrow'})}</div>`).join('')}</div></div>`}
+const curto=d=>br(d).slice(0,5);
+function pessoas(){const q={};span(0,28).forEach(d=>((dias[d]||{}).pess||[]).forEach(n=>{q[n]=q[n]||{n:0};q[n].n++;q[n].u=d}));
+ const l=Object.entries(q).sort((a,b)=>b[1].u.localeCompare(a[1].u));
+ return l.length?`<div class="box"><b>Com quem você falou</b><br><small>Últimas 4 semanas</small>${l.map(([n,x])=>`<div class="r"><span>${esc(n)}</span><small>${x.n} ${x.n===1?'dia':'dias'}, último ${curto(x.u)}</small></div>`).join('')}</div>`:''}
+function projetos(){const q={};span(0,28).forEach(d=>((dias[d]||{}).proj||[]).forEach(p=>{const x=q[p.id]=q[p.id]||{n:p.n,min:0,et:[]};x.n=p.n;x.min+=p.min;x.et.push(...p.et.map(t=>[d,t]))}));
+ const l=Object.values(q).sort((a,b)=>b.min-a.min||b.et.length-a.et.length);
+ return l.length?`<div class="box"><b>Seus projetos</b><br><small>Últimas 4 semanas</small>${l.map(p=>`<div class="r"><span>${esc(p.n)}${p.et.map(([d,t])=>`<br><small>✓ ${esc(t)} (${curto(d)})</small>`).join('')}</span><b>${p.min?num(p.min)+' min':''}</b></div>`).join('')}</div>`:''}
+function dinheiro(){if(!jp('cotidiano-painel-v1',null))return'';const mes=today().slice(0,7),t={};
+ Object.keys(dias).filter(d=>d.startsWith(mes)).forEach(d=>DIN.forEach(([k])=>t[k]=(t[k]||0)+((dias[d].din||{})[k]||0)));
+ return DIN.some(([k])=>t[k])?`<div class="box"><b>Dinheiro neste mês</b>${DIN.map(([k,n])=>`<div class="r"><span>${n}</span><b>${reais(t[k])}</b></div>`).join('')}<small>Totais da casa, como anotados no Cotidiano. Compras de mercado não entram aqui.</small></div>`:''}
+function peso(){const c=jp('cotidiano-painel-v1',null);if(!c)return'';const pf=perfil(),m=new Map();
+ (((c.snap||{}).log||[])[pf]||[]).forEach(x=>m.set(x.w,{...x}));
+ eventos(c).filter(x=>x.tipo==='peso'&&x.perfil==pf).sort((a,b)=>String(a.t).localeCompare(String(b.t))).forEach(x=>{const o=m.get(x.v.semana)||{};m.set(x.v.semana,{...o,w:x.v.semana,p:x.v.kg||o.p,cm:x.v.cintura||o.cm,d:x.d})});
+ const l=[...m.values()].filter(x=>+x.p>0).sort((a,b)=>a.w-b.w).slice(-26);if(!l.length)return'';
+ const kg=v=>(+v).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1}),u=l[l.length-1],dif=u.p-l[0].p,nome=((c.snap||{}).names||[])[pf];
+ const rot=x=>x.d?curto(x.d):'semana '+x.w;
+ let g='';if(l.length>1){const v=l.map(x=>+x.p),lo=Math.min(...v)-.5,hi=Math.max(...v)+.5,w0=l[0].w,dw=u.w-w0||1,X=x=>40+(x.w-w0)/dw*272,Y=p=>10+(hi-p)/(hi-lo)*110;
+  g=`<svg viewBox="0 0 320 142" role="img" aria-label="Peso: ${l.map(x=>rot(x)+' '+kg(x.p)+' kg').join(', ')}">${[hi-.5,lo+.5].map(p=>`<line x1="40" x2="312" y1="${Y(p)}" y2="${Y(p)}" stroke="var(--line)"/><text x="34" y="${Y(p)+4}" text-anchor="end">${kg(p)}</text>`).join('')}<polyline fill="none" stroke="var(--ac)" stroke-width="2.5" points="${l.map(x=>X(x)+','+Y(x.p)).join(' ')}"/>${l.map(x=>`<circle cx="${X(x)}" cy="${Y(x.p)}" r="3.5" fill="var(--ac)"><title>${rot(x)}: ${kg(x.p)} kg</title></circle>`).join('')}<text x="40" y="138">${rot(l[0])}</text><text x="312" y="138" text-anchor="end">${rot(u)}</text></svg>`}
+ return `<div class="box"><b>Peso${nome?' de '+esc(nome):''}</b>${g}<div>${kg(u.p)} kg${u.cm?', cintura '+kg(u.cm)+' cm':''}</div><small>${l.length>1?(Math.abs(dif)<.05?'Mesmo peso que':(dif>0?'+':'−')+kg(Math.abs(dif))+' kg desde')+(l[0].d?' ':Math.abs(dif)<.05?' na ':' a ')+rot(l[0])+'.':'Com o próximo registro aparece o gráfico.'}</small></div>`}
+function revisoes(){const l=Object.keys(dias).filter(d=>dias[d].rev).sort().reverse().slice(0,4);
+ return l.length?`<div class="box"><b>Das suas revisões</b>${l.map(d=>`<p><small>${br(d)}</small>${dias[d].rev.map(([q,a])=>`<br><small>${esc(q)}</small> ${esc(a)}`).join('')}</p>`).join('')}</div>`:''}
+const FATOR=[['com hábito marcado',o=>o.hab],['com momento registrado',o=>o.mom],['em que você falou com alguém',o=>o.pess&&o.pess.length],['com trabalho em projeto',o=>o.proj||o.min]];
+function juntos(){const h=Object.values(dias).filter(o=>o.humor),bons=a=>`${a.filter(o=>o.humor==='Bom').length} de ${a.length}`;
+ const falta=14-h.length;
+ const l=falta>0?[]:FATOR.map(([n,f])=>{const a=h.filter(o=>f(o)),b=h.filter(o=>!f(o));return a.length<5||b.length<5?'':`<p><b>Dias ${n}</b><br>Bons: ${bons(a)}. Nos outros dias: ${bons(b)}.</p>`}).filter(Boolean);
+ return `<div class="box"><b>Humor e o que aconteceu</b>${falta>0?`<p><small>Aparece depois de 14 dias com humor marcado. ${falta===1?'Falta 1':'Faltam '+falta}.</small></p>`:l.length?l.join('')+'<small>São coincidências, não mostram a causa. Um dia bom também pode ser o motivo de você ter feito mais.</small>':'<p><small>Ainda não há 5 dias com e 5 sem o mesmo registro para comparar.</small></p>'}</div>`}
 function render(){const t=today(),o=dias[t]||{},typing=document.activeElement&&document.activeElement.id==='fr'?$('fr').value:null;
  const now=span(0,7),prev=span(7,7),first=Object.keys(dias).sort()[0];
  const tile=([name,f])=>{const a=total(now,f),p=total(prev,f);return `<div class="box"><small>${name}</small><b>${num(a)}</b><small>${first<=prev[6]?'7 dias antes: '+num(p):'últimos 7 dias'}</small></div>`};
@@ -76,8 +129,11 @@ function render(){const t=today(),o=dias[t]||{},typing=document.activeElement&&d
  <input id="fr" aria-label="Uma frase" placeholder="Uma frase, se quiser" value="${esc(typing??o.frase)}"><p>${line({...o,frase:''})}</p></div>
  <div class="tiles">${[METRICS[0],METRICS[1],METRICS[2],['Dias bons',good[1]]].map(tile).join('')}</div>
  <div class="box"><b>Seu humor em 4 semanas</b><div class="map">${['D','S','T','Q','Q','S','S'].map(x=>`<small style="text-align:center">${x}</small>`).join('')}${'<span></span>'.repeat(lead)}${span(0,28).map(d=>{const h=(dias[d]||{}).humor||'';return `<i class="${h}" title="${br(d)} ${h}" aria-label="${br(d)} ${h||'sem registro'}">${h[0]||''}</i>`}).join('')}</div><small>B bom, N normal, R ruim</small></div>
- ${METRICS.map(chart).join('')||''}
- <details class="box"><summary>Dias anteriores</summary>${Object.keys(dias).filter(d=>d<t).sort().reverse().slice(0,60).map(d=>`<p><b>${br(d)}</b> ${esc(dias[d].humor)}<br>${line(dias[d])}</p>`).join('')}</details>
+ ${pessoas()}${projetos()}${revisoes()}
+ ${juntos()}
+ ${peso()}${dinheiro()}
+ ${METRICS.map(chart).join('')}
+ <details class="box"><summary>Dias anteriores</summary>${Object.keys(dias).filter(d=>d<t&&Object.values(dias[d]).some(v=>v&&v.length!==0)).sort().reverse().slice(0,60).map(d=>`<p><b>${br(d)}</b> ${esc(dias[d].humor)}<br>${line(dias[d])}</p>`).join('')}</details>
  <div class="box"><b>Nuvem</b>${!U?'<p>Abra pelo mesmo site do Cotidiano para usar a nuvem.</p>':choose?`<p>Já existe uma cópia na nuvem. O que fazer?</p><button data-a="restore">${arm?'Confirmar: substituir os dados deste celular':'Restaurar a cópia'}</button> <button data-a="local">Manter os deste celular</button>`:A?`<p><small>${esc(A.email)}</small></p><button data-a="sync">Salvar agora</button> <button data-a="out">Sair</button>`:'<input id="em" type="email" placeholder="E-mail" autocomplete="username"><input id="pw" type="password" placeholder="Senha" autocomplete="current-password"><button data-a="in">Entrar</button>'}</div>`;
  if(typing!==null)$('fr').focus()}
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a,h=b.dataset.h;

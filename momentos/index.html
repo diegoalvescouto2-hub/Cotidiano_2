@@ -93,7 +93,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  else if(a==='addwish'){if(!val('wn'))return;S.wish.unshift({id:uid(),name:val('wn'),w:+val('ww'),t:+val('wt'),c:+val('wc')});skip=['wn']}
  else if(a==='idea')S.wish.push({id:uid(),name:id,w:0,t:0,c:0});
  else if(a==='addp'){if(!val('pn'))return;S.people.push({id:uid(),name:val('pn'),note:val('po'),last:null});skip=['pn','po']}
- else if(a==='talk')S.people.find(p=>p.id===id).last=today();
+ else if(a==='talk'){const p=S.people.find(p=>p.id===id);p.log=[...new Set([...(p.log||[]),p.last,today()].filter(Boolean))];p.last=today()}
  else if(a==='addm'){if(!val('mt'))return;S.mem.unshift({id:uid(),date:today(),text:val('mt')});skip=['mt']}
  else if(a==='del'){const[l,i]=id.split(':');if(arm!==i){arm=i;keep();return}S[l]=S[l].filter(x=>x.id!==i);arm=null}
  else if(a==='export'){$('bk').value=JSON.stringify(S);$('bk').select();return}
