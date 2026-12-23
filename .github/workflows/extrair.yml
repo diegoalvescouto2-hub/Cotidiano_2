@@ -1,0 +1,22 @@
+name: Extrair zip
+on:
+  push:
+    paths: ['*.zip']
+permissions:
+  contents: write
+  pages: write
+jobs:
+  extrair:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          for z in *.zip; do unzip -o "$z"; rm "$z"; done
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -m "Extrai zip"
+          git push
+      - run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || true
+        env:
+          GH_TOKEN: ${{ github.token }}
