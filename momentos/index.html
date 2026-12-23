@@ -33,10 +33,11 @@ button.go{background:var(--tx);color:var(--bg);border-color:var(--tx)}
 .on{background:var(--ac);color:var(--onac)}
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);display:flex;justify-content:center;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
 nav button{flex:1;max-width:140px;border:0;font-size:.85rem;padding:6px 2px}
+.inicio-btn{box-sizing:border-box;margin:0;padding:0;width:44px;height:44px;border-radius:12px;background:var(--card);color:var(--tx);display:grid;place-items:center}.inicio-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 </style>
 </head>
 <body>
-<p style="max-width:600px;margin:0 auto;padding:10px 16px 0"><a style="color:inherit" href="../diario/">Voltar ao Diário</a></p><main id="m"></main>
+<p style="max-width:600px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 0"><a class="inicio-btn" href="../" aria-label="Tela de início" title="Início"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7M6 10v10h12V10"/></svg></a></p><main id="m"></main>
 <nav id="n"></nav>
 <script>
 const K='momentos1',$=i=>document.getElementById(i),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
