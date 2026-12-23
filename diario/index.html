@@ -85,7 +85,7 @@ async function sync(){if(!A||!U)return;if(busy){again=true;return}busy=true;
  try{const r=await api('sync?select=body&id=eq.diario-'+A.uid);cloud=r[0]?r[0].body:null;
   if(cloud&&jp('diario-ok','')!==A.uid){choose=true}
   else{const body={dias:{...(cloud&&cloud.dias),...dias},evo:jp('evoluir1',cloud&&cloud.evo),mom:jp('momentos1',cloud&&cloud.mom)};
-   await api('sync?on_conflict=id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify([{id:'diario-'+A.uid,kind:'diario',body}])});
+   await api('sync?on_conflict=user_id,id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify([{id:'diario-'+A.uid,kind:'diario',body}])});
    dias=body.dias;set('diario-dias',dias);set('diario-ok',A.uid);choose=false;msg='Cópia salva na nuvem às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'.'}
  }catch(e){msg=e instanceof TypeError?'Sem internet. A cópia fica para a próxima abertura.':e.message}
  busy=false;render();if(again){again=false;sync()}}
