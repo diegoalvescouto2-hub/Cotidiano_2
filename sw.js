@@ -1,7 +1,9 @@
-const C='painel-726ab7a5',F=['./','config.js','xlsx.js','manifest.json','icon-192.png','icon-512.png','cotidiano/','nave-mae/','configurador/'],OLD=['cotidiano', 'nave-mae', 'configurador'];
+const C='painel-4b09f49c',F=['./','pendencias.js','config.js','xlsx.js','manifest.json','icon-192.png','icon-512.png','cotidiano/','nave-mae/','configurador/'],OLD=['cotidiano', 'nave-mae', 'configurador'];
 addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(u=>new Request(u,{cache:'reload'})))).then(()=>skipWaiting()))});
 addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!=C&&(x.startsWith('painel-')||OLD.some(s=>x.startsWith(s+'-')))).map(x=>caches.delete(x)))).then(()=>clients.claim()))});
 addEventListener('fetch',e=>{if(e.request.method!='GET')return;e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(r=>{const n=fetch(e.request).then(x=>{if(x.ok)caches.open(C).then(c=>c.put(e.request,x.clone()));return x}).catch(()=>r);return r||n}))});
-addEventListener('push',e=>{let d={};try{d=e.data.json()}catch(x){}e.waitUntil(registration.showNotification(d.title||'Cotidiano',{body:d.body||'',icon:'icon-192.png',tag:d.tag,data:{url:d.url||'#hoje'}}))});
-addEventListener('notificationclick',e=>{e.notification.close();let u=new URL((e.notification.data||{}).url||'#hoje',registration.scope).href;if(!u.startsWith(registration.scope))u=registration.scope;
-e.waitUntil(clients.matchAll({type:'window'}).then(l=>{const w=l.find(c=>c.url.startsWith(registration.scope));return w?w.focus().then(f=>f.navigate(u)):clients.openWindow(u)}))});
+addEventListener('push',e=>{let d={};try{d=e.data.json()}catch(x){}e.waitUntil(registration.showNotification(d.title||'Cotidiano',{body:d.body||'',icon:'icon-192.png',tag:d.tag,renotify:!!d.tag,vibrate:[120,60,120],actions:d.adiar?[{action:'adiar',title:'Adiar 30 min'}]:[],data:{url:d.url||'#hoje',adiar:d.adiar,aviso:d.tag}}))});
+addEventListener('notificationclick',e=>{e.notification.close();const x=e.notification.data||{};
+if(e.action=='adiar')return e.waitUntil(registration.pushManager.getSubscription().then(s=>s&&fetch(x.adiar,{method:'POST',body:JSON.stringify({adiar:{endpoint:s.endpoint,aviso:x.aviso}})})).then(r=>{if(!r||!r.ok)throw 0}).catch(()=>registration.showNotification('Não consegui adiar',{body:'Confira a internet e abra o app.',icon:'icon-192.png'})));
+let u=new URL((e.notification.data||{}).url||'#hoje',registration.scope).href;if(!u.startsWith(registration.scope))u=registration.scope;
+e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(l=>{const w=l.find(c=>c.url.startsWith(registration.scope));return w?w.focus().then(f=>f.navigate(u)):clients.openWindow(u)}))});

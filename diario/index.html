@@ -162,4 +162,4 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
 document.addEventListener('change',e=>{if(e.target.id==='fr'){const t=today();dias[t]={...dias[t],frase:e.target.value.trim()};set('diario-dias',dias);sync()}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){collect();render();sync()}});
 addEventListener('pageshow',()=>{collect();render();sync()});
-</script></body></html>
+</script><script src="../pendencias.js"></script></body></html>
