@@ -14,7 +14,9 @@ function lista(){
   const nomes={cafe:'Café da manhã',almoco:'Almoço',lanche:'Lanche',jantar:'Jantar'};
   for(const a of cfg)if(a.on&&nomes[a.tipo]&&hm>=a.hora&&!feitas.some(f=>f.includes(a.tipo)))add('Cotidiano',nomes[a.tipo]+' sem registro','#hoje')}
  const di=j('diario-dias');
- if(di&&hm>='18:00'&&!(di[d]||{}).humor)add('Diário','Marcar como foi o dia','diario/');
+ // humor por período: cobra cada um a partir do seu horário; registro antigo do dia todo conta como feito
+ if(di){const o=di[d]||{},f=o.humor&&!o.hum?[]:[['dia','12:00'],['tarde','18:00'],['noite','21:00']].filter(([k,h])=>hm>=h&&!(o.hum||{})[k]).map(x=>x[0]);
+  if(f.length)add('Diário','Marcar o humor: '+f.join(', '),'diario/')}
  const e=j('evoluir1');
  if(e){const h=(e.habits||[]).filter(x=>!(x.log||{})[d]),r=(e.rec||[]).filter(x=>x.days.includes(n.getDay())&&!(x.log||{})[d]);
   if(e.prio&&!e.prio.done)add('Evoluir','Prioridade: '+e.prio.t,'evoluir/');

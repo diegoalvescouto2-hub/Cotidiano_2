@@ -5,7 +5,7 @@ body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,sans-
 h1{margin:8px 0 0;font:700 2.2rem/1.1 Georgia,serif}.box{background:var(--card);border-radius:18px;padding:16px;margin:12px 0}small{color:var(--mu)}
 a{color:var(--ac);text-decoration:none;font-weight:600;margin-right:16px;display:inline-block;padding:10px 0}
 button,input{font:inherit;min-height:44px;border-radius:12px;border:1px solid var(--line);background:transparent;color:inherit;padding:8px 14px;box-sizing:border-box}
-input{width:100%;margin-top:10px}.hum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.on{background:var(--ac);border-color:var(--ac);color:var(--bg)}
+input{width:100%;margin-top:10px}.hum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.per{display:block;font-size:.85rem;font-weight:700;margin:10px 0 4px}.map i.t{display:flex;flex-direction:column;align-items:stretch;overflow:hidden}.map i.t b{flex:1;display:grid;place-items:center;font:700 .55rem/1 system-ui}.on{background:var(--ac);border-color:var(--ac);color:var(--bg)}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tiles .box{margin:0}.tiles b{display:block;font-size:1.7rem}
 .bars{display:flex;gap:8px;align-items:flex-end;height:130px;margin-top:10px}.bars div{flex:1;min-width:0;text-align:center;font-size:.72rem;color:var(--mu);display:flex;flex-direction:column;justify-content:flex-end;height:100%}
 .bars i{display:block;border-radius:6px 6px 2px 2px;min-height:3px}
@@ -15,7 +15,7 @@ svg{display:block;width:100%;height:auto;margin:8px 0}svg text{fill:var(--mu);fo
 .map .Ruim{background:var(--ruim);color:#fff}.map .Normal{background:var(--normal);color:#231a00}.map .Bom{background:var(--bom);color:#fff}.box{border-radius:20px}
 .hero{background:linear-gradient(145deg,#10463b,#1f7a67);color:#fff;border-radius:24px;padding:20px;margin:8px 0 12px;box-shadow:0 10px 24px #0d2a2340}
 .hero h1{margin:0;font:800 2.1rem/1.1 system-ui,sans-serif}.hero p{margin:2px 0 16px;opacity:.85}.hero b{display:block;margin-bottom:8px}
-.hero .hum button{background:#ffffff1f;border-color:#ffffff55;color:#fff;font-weight:700;min-height:64px;border-radius:18px}
+.hero .hum button{background:#ffffff1f;border-color:#ffffff55;color:#fff;font-weight:700;min-height:48px;border-radius:16px}
 .hero .hum .on{color:#fff;border:3px solid #fff}.hero .hum .on.Ruim{background:#b0463f}.hero .hum .on.Normal{background:#e5b94c;color:#231a00}.hero .hum .on.Bom{background:#3fae89;color:#06231a}
 .hero input{background:#ffffff1f;border-color:#ffffff55;color:#fff}.hero input::placeholder{color:#ffffffc0}
 .tiles .box{border-top:5px solid var(--t)}.tiles b{color:var(--t);font-size:2rem}
@@ -30,6 +30,14 @@ const $=i=>document.getElementById(i),jp=(k,d)=>{try{return JSON.parse(localStor
 const set=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){msg='Sem espaço para salvar neste celular.'}};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const today=()=>new Date().toLocaleDateString('sv'),br=d=>d.split('-').reverse().join('/');
+// humor por período em o.hum={dia,tarde,noite}; o.humor é o registro antigo, do dia todo (continua valendo sem períodos)
+const PER=[['dia','Dia'],['tarde','Tarde'],['noite','Noite']],HUM=['Ruim','Normal','Bom'];
+const um=v=>HUM.includes(v)?v:'',periodos=o=>PER.map(([k])=>um((o.hum||{})[k]));
+// resumo do dia = média dos períodos marcados; no meio do caminho conta como Normal
+const geral=o=>{const v=periodos(o).filter(Boolean);if(!v.length)return um(o.humor);const m=v.reduce((s,x)=>s+HUM.indexOf(x),0)/v.length;return m>1.5?'Bom':m<.5?'Ruim':'Normal'};
+const humTxt=o=>{const v=periodos(o);return v.some(Boolean)?PER.map(([,n],i)=>v[i]&&n+': '+v[i]).filter(Boolean).join(' · '):um(o.humor)?'Dia todo: '+o.humor:''};
+// junta duas cópias dos dias: "novo" vence, mas o humor é somado período a período
+const juntar=(velho,novo)=>{const r={...velho,...novo};for(const d in velho)if(velho[d].hum&&novo[d])r[d]={...r[d],hum:{...velho[d].hum,...novo[d].hum}};return r};
 const C=window.NUVEM||{},U=String(C.url||'').replace(/\/+$/,'');
 let mais=false,msg='',dias=jp('diario-dias',{}),A=jp('diario-auth',null),cloud=null,choose=false,arm=false;
 
@@ -84,9 +92,9 @@ let busy=false,again=false;
 async function sync(){if(!A||!U)return;if(busy){again=true;return}busy=true;
  try{const r=await api('sync?select=body&id=eq.diario-'+A.uid);cloud=r[0]?r[0].body:null;
   if(cloud&&jp('diario-ok','')!==A.uid){choose=true}
-  else{const body={dias:{...(cloud&&cloud.dias),...dias},evo:jp('evoluir1',cloud&&cloud.evo),mom:jp('momentos1',cloud&&cloud.mom)};
+  else{const body={dias:juntar((cloud&&cloud.dias)||{},dias),evo:jp('evoluir1',cloud&&cloud.evo),mom:jp('momentos1',cloud&&cloud.mom)};
    await api('sync?on_conflict=user_id,id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify([{id:'diario-'+A.uid,kind:'diario',body}])});
-   dias=body.dias;set('diario-dias',dias);set('diario-ok',A.uid);choose=false;msg='Cópia salva na nuvem às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'.'}
+   dias=juntar(body.dias,dias);set('diario-dias',dias);set('diario-ok',A.uid);choose=false;msg='Cópia salva na nuvem às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'.'}
  }catch(e){msg=e instanceof TypeError?'Sem internet. A cópia fica para a próxima abertura.':e.message}
  busy=false;render();if(again){again=false;sync()}}
 
@@ -126,34 +134,36 @@ function peso(){const c=jp('cotidiano-painel-v1',null);if(!c)return'';const pf=p
 function revisoes(){const l=Object.keys(dias).filter(d=>dias[d].rev).sort().reverse().slice(0,4);
  return l.length?`<div class="box"><b>Das suas revisões</b>${l.map(d=>`<p><small>${br(d)}</small>${dias[d].rev.map(([q,a])=>`<br><small>${esc(q)}</small> ${esc(a)}`).join('')}</p>`).join('')}</div>`:''}
 const FATOR=[['com hábito marcado',o=>o.hab],['com momento registrado',o=>o.mom],['em que você falou com alguém',o=>o.pess&&o.pess.length],['com trabalho em projeto',o=>o.proj||o.min]];
-function juntos(){const h=Object.values(dias).filter(o=>o.humor),bons=a=>`${a.filter(o=>o.humor==='Bom').length} de ${a.length}`;
+function juntos(){const h=Object.values(dias).filter(o=>geral(o)),bons=a=>`${a.filter(o=>geral(o)==='Bom').length} de ${a.length}`;
  const falta=14-h.length;
  const l=falta>0?[]:FATOR.map(([n,f])=>{const a=h.filter(o=>f(o)),b=h.filter(o=>!f(o));return a.length<5||b.length<5?'':`<p><b>Dias ${n}</b><br>Bons: ${bons(a)}. Nos outros dias: ${bons(b)}.</p>`}).filter(Boolean);
  return `<div class="box"><b>Humor e o que aconteceu</b>${falta>0?`<p><small>Aparece depois de 14 dias com humor marcado. ${falta===1?'Falta 1':'Faltam '+falta}.</small></p>`:l.length?l.join('')+'<small>São coincidências, não mostram a causa. Um dia bom também pode ser o motivo de você ter feito mais.</small>':'<p><small>Ainda não há 5 dias com e 5 sem o mesmo registro para comparar.</small></p>'}</div>`}
 function render(){const t=today(),o=dias[t]||{},typing=document.activeElement&&document.activeElement.id==='fr'?$('fr').value:null;
  const now=span(0,7),prev=span(7,7),first=Object.keys(dias).sort()[0];
  const tile=([name,f],c)=>{const a=total(now,f),p=total(prev,f);return `<div class="box" style="--t:var(${c})"><small>${name}</small><b>${num(a)}</b><small>${first<=prev[6]?'7 dias antes: '+num(p):'últimos 7 dias'}</small></div>`};
- const good=['Bom',o=>o.humor==='Bom'?1:0],lead=(new Date(back(27)+'T12:00').getDay());
+ const good=['Bom',o=>geral(o)==='Bom'?1:0],lead=(new Date(back(27)+'T12:00').getDay());
  const nuvem=` <div class="box"><b>Nuvem</b>${!U?'<p>Abra pelo mesmo site do Cotidiano para usar a nuvem.</p>':choose?`<p>Já existe uma cópia na nuvem. O que fazer?</p><button data-a="restore">${arm?'Confirmar: substituir os dados deste celular':'Restaurar a cópia'}</button> <button data-a="local">Manter os deste celular</button>`:A?`<p><small>${esc(A.email)}</small></p><button data-a="sync">Salvar agora</button> <button data-a="out">Sair</button>`:'<input id="em" type="email" placeholder="E-mail" autocomplete="username"><input id="pw" type="password" placeholder="Senha" autocomplete="current-password"><button data-a="in">Entrar</button>'}</div>`;
  $('m').innerHTML=`<div class="hero"><h1>Diário</h1><p>${new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})}</p>
- <b>Como foi o dia?</b><div class="hum">${['Ruim','Normal','Bom'].map(h=>`<button data-h="${h}" aria-pressed="${o.humor===h}" class="${o.humor===h?'on '+h:''}">${h}</button>`).join('')}</div>
+ <b>Como foi o dia?</b>${!periodos(o).some(Boolean)&&um(o.humor)?`<small style="color:inherit">Marcado antes para o dia todo: ${o.humor}.</small>`:''}${PER.map(([k,n],i)=>`<span class="per">${n}</span><div class="hum" role="group" aria-label="Humor: ${n}">${HUM.map(h=>{const on=periodos(o)[i]===h;return `<button data-p="${k}" data-h="${h}" aria-label="${n}: ${h}" aria-pressed="${on}" class="${on?'on '+h:''}">${h}</button>`}).join('')}</div>`).join('')}
  <input id="fr" aria-label="Uma frase" placeholder="Uma frase, se quiser" value="${esc(typing??o.frase)}"></div>
  ${msg?`<p role="status"><small>${esc(msg)}</small></p>`:''}
  <div class="box"><b>Hoje</b><br>${line({...o,frase:''})}</div>
  <div class="tiles">${[[METRICS[0],'--ac'],[METRICS[1],'--c2'],[METRICS[2],'--c3'],[['Dias bons',good[1]],'--bom']].map(([m,c])=>tile(m,c)).join('')}</div>
  ${choose?nuvem:''}
  <details class="mais" ${mais?'open':''}><summary>${mais?'Ver menos':'Ver mais'}</summary>
- <div class="box"><b>Seu humor em 4 semanas</b><div class="map">${['D','S','T','Q','Q','S','S'].map(x=>`<small style="text-align:center">${x}</small>`).join('')}${'<span></span>'.repeat(lead)}${span(0,28).map(d=>{const h=(dias[d]||{}).humor||'';return `<i class="${h}" title="${br(d)} ${h}" aria-label="${br(d)} ${h||'sem registro'}">${h[0]||''}</i>`}).join('')}</div><small>B bom, N normal, R ruim</small></div>
+ <div class="box"><b>Seu humor em 4 semanas</b><div class="map">${['D','S','T','Q','Q','S','S'].map(x=>`<small style="text-align:center">${x}</small>`).join('')}${'<span></span>'.repeat(lead)}${span(0,28).map(d=>{const x=dias[d]||{},v=periodos(x),txt=br(d)+' '+(humTxt(x)||'sem registro');
+   if(v.some(Boolean))return `<i class="t" role="img" title="${txt}" aria-label="${txt}">${v.map(h=>`<b class="${h}">${h?h[0]:'·'}</b>`).join('')}</i>`;
+   const h=um(x.humor);return `<i class="${h}" role="img" title="${txt}" aria-label="${txt}">${h[0]||''}</i>`}).join('')}</div><small>B bom, N normal, R ruim. Em cada quadrado, de cima para baixo: dia, tarde e noite.</small>${PER.map(([,n],i)=>{const v=span(0,28).map(d=>periodos(dias[d]||{})[i]),c=h=>v.filter(x=>x===h).length;return v.some(Boolean)?`<div class="r"><span>${n}</span><small>Bom ${c('Bom')} · Normal ${c('Normal')} · Ruim ${c('Ruim')}</small></div>`:''}).join('')}</div>
  ${pessoas()}${projetos()}${revisoes()}
  ${juntos()}
  ${peso()}${dinheiro()}
  ${METRICS.map(chart).join('')}
- <details class="box"><summary>Dias anteriores</summary>${Object.keys(dias).filter(d=>d<t&&Object.values(dias[d]).some(v=>v&&v.length!==0)).sort().reverse().slice(0,60).map(d=>`<p><b>${br(d)}</b> ${esc(dias[d].humor)}<br>${line(dias[d])}</p>`).join('')}</details>
+ <details class="box"><summary>Dias anteriores</summary>${Object.keys(dias).filter(d=>d<t&&Object.entries(dias[d]).some(([k,v])=>k!=='hum'&&v&&v.length!==0)||humTxt(dias[d])).sort().reverse().slice(0,60).map(d=>`<p><b>${br(d)}</b> ${humTxt(dias[d])}<br>${line(dias[d])}</p>`).join('')}</details>
  ${choose?'':nuvem}</details>`;
  if(typing!==null)$('fr').focus()}
 document.addEventListener('toggle',e=>{if(e.target.className==='mais'){mais=e.target.open;e.target.firstElementChild.textContent=mais?'Ver menos':'Ver mais'}},true);
-document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a,h=b.dataset.h;
- if(h){const t=today();dias[t]={...dias[t],humor:h};set('diario-dias',dias);render();sync()}
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a,h=b.dataset.h,p=b.dataset.p;
+ if(h){const t=today(),hum={...(dias[t]||{}).hum};hum[p]=hum[p]===h?'':h;dias[t]={...dias[t],hum};set('diario-dias',dias);render();sync()}
  else if(a==='in'){try{await auth('password',{email:$('em').value.trim(),password:$('pw').value});await sync()}catch(x){msg=x.message;render()}}
  else if(a==='out'){A=null;set('diario-auth',null);msg='';render()}
  else if(a==='sync')sync();
